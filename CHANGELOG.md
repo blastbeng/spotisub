@@ -8,6 +8,14 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.0] - 2026-11-29
+
+### Added
+- Rebuild the dashboard on a dependency-free dark-first design system
+
+### Upgrade notes
+- The dashboard now opens in the dark theme; the top-bar sun/moon button switches to light and remembers the choice per browser
+
 ## [0.3.14] - 2026-11-27
 
 ### Fixed
@@ -251,6 +259,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.0]: https://github.com/blastbeng/spotisub/compare/v0.3.14...v0.4.0
 [0.3.14]: https://github.com/blastbeng/spotisub/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/blastbeng/spotisub/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/blastbeng/spotisub/compare/v0.3.11...v0.3.12
