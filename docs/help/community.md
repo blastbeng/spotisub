@@ -8,7 +8,6 @@ answers most questions on the spot.
 | Channel | Best for |
 |---|---|
 | [GitHub Issues](https://github.com/blastbeng/spotisub/issues) | Reproducible bugs, feature requests — the only place maintainers track work |
-| [Discord](https://discord.gg/jXQauuhy5w) | Quick questions, setup chat |
 | [Reddit r/spotisub](https://www.reddit.com/r/spotisub/) | Discussion, screenshots |
 
 Read the [documentation](index.md) and, for setup problems, the

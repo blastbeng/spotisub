@@ -207,8 +207,7 @@ that ran it, and the whole log is `cache/spotisub.log`.
 
 Nothing helps? [Open an issue](https://github.com/blastbeng/spotisub/issues/new/choose)
 with the log excerpt around the failure, your container image tag, and whether your
-server is Navidrome or something else. Community: [Discord](https://discord.gg/jXQauuhy5w)
-and [Reddit](https://www.reddit.com/r/spotisub/).
+server is Navidrome or something else. Community: [Reddit](https://www.reddit.com/r/spotisub/).
 
 > Big libraries and long playlists mean long runs: a full scan of thousands of
 > tracks can take hours. This is deliberate — the Spotify and MusicBrainz APIs are

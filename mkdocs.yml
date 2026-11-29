@@ -133,9 +133,6 @@ extra:
     - icon: fontawesome/brands/docker
       link: https://hub.docker.com/r/blastbeng/spotisub/tags
       name: Docker Hub
-    - icon: fontawesome/brands/discord
-      link: https://discord.gg/jXQauuhy5w
-      name: Discord
     - icon: fontawesome/brands/reddit
       link: https://www.reddit.com/r/spotisub/
       name: Reddit
