@@ -1,83 +1,59 @@
 {% extends 'base.html' %}
+{% import '_macros.html' as ui %}
 
-{% block current_user_content %}
-    <!-- Flash message -->
-    {% include '_flash_message.html' %}
-    <!-- End of flash message -->
+{% block content %}
+{% set ep = request.endpoint %}
+{% set base_args = {} %}
 
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Overview</h1>
+        <p class="page-subtitle">{{ result_size }} playlist{{ '' if result_size == 1 else 's' }} synced from Spotify</p>
+    </div>
+</div>
 
-        {% include 'header.html' %}
+{% with page_type='overview' %}
+    {% include 'toolbar.html' %}
+{% endwith %}
 
-        
-        {% with initial_url=url_for('overview', page=current_page, limit=limit), order=order, asc=asc, page_type='overview' %}
-            {% include 'toolbar.html'%}
-        {% endwith %}
+{% if playlists %}
+<div class="table-container">
+    <table id="data" class="data-table table-striped">
+        <thead>
+            <tr>
+                {{ ui.sort_th('Playlist Name', 'playlist_info.subsonic_playlist_name', ep, base_args, current_page, limit, order, asc) }}
+                {{ ui.sort_th('Type', 'playlist_info.type', ep, base_args, current_page, limit, order, asc) }}
+                <th>Spotify</th>
+                <th>Tracks matched</th>
+            </tr>
+        </thead>
+        <tbody id="overview_data">
+            {% include 'overview_content.html' %}
+            <tr id="loading-more">
+                <td colspan="4" class="cell-muted">
+                    <i class="svg-fa-spin fa fa-sync" aria-hidden="true"></i>
+                    <span id="loading-overview-span">Loading...</span>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card empty-state">
+    <i class="fa fa-compact-disc" aria-hidden="true"></i>
+    <h3>No playlists yet</h3>
+    <p>Import your Spotify playlists to see them here. The first scan runs in the background.</p>
+</div>
+{% endif %}
 
-        
-        <div class="table-container">
-            <table id="data" class="table table-card">
-                <thead>
-                <tr>
-                    <th>
-                        {% if order == 'playlist_info.subsonic_playlist_name' %}
-                            {% if asc == 1 %}
-                                <a href="{{ url_for('overview', page=1, limit=limit, order='playlist_info.subsonic_playlist_name', asc=0) }}" class="normal-href">Playlist Name<i class="sorting fa fa-sort-asc" aria-hidden="true"></i></a>
-                            {% else %}
-                                <a href="{{ url_for('overview', page=1, limit=limit, order='playlist_info.subsonic_playlist_name', asc=1) }}" class="normal-href">Playlist Name<i class="sorting fa fa-sort-desc" aria-hidden="true"></i></a>
-                            {% endif %}
-                        {% else %}
-                            <a href="{{ url_for('overview', page=1, limit=limit, order='playlist_info.subsonic_playlist_name', asc=0) }}" class="normal-href">Playlist Name</a>   
-                        {% endif %}
-                        <th>
-                        {% if order == 'playlist_info.type' %}
-                            {% if asc == 1 %}
-                                <a href="{{ url_for('overview', page=1, limit=limit, order='playlist_info.type', asc=0) }}" class="normal-href">Type<i class="sorting fa fa-sort-asc" aria-hidden="true"></i></a>
-                            {% else %}
-                                <a href="{{ url_for('overview', page=1, limit=limit, order='playlist_info.type', asc=1) }}" class="normal-href">Type<i class="sorting fa fa-sort-desc" aria-hidden="true"></i></a>
-                            {% endif %}
-                        {% else %}
-                            <a href="{{ url_for('overview', page=1, limit=limit, order='playlist_info.type', asc=0) }}" class="normal-href">Type</a>   
-                        {% endif %}</th>
-                        <th>Link</th>
-                        <th>Tracks</th>
-                    </th>
-                </tr>
-                </thead>
-                <tbody id="overview_data">
-                    {% include 'overview_content.html'%}
-                    <tr id="loading-more">
-                        <td id="table-image"></td>
-                        <td id="table-href"><i class="svg-fa-spin-loading fa fa-sync" aria-hidden="true"></i>
-                            <div class="PageToolbarButton-labelContainer">
-                               <span class="PageToolbarButton-label">Loading...</div>
-                            </div>
-                            <div class="PageToolbarButton-labelContainer">
-                               <span id="loading-overview-span" class="PageToolbarButton-label"></div>
-                            </div>
-                        </td>
-                        <td id="table-type"></td>
-                        <td id="table-spotify-link">
-                        </td>
-                        <td id="table-progress">
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <input type="hidden" id="limit" value="{{ limit }}" />
-        <input type="hidden" id="order" value="{{ order }}" />
-        <input type="hidden" id="asc" value="{{ asc }}" />
-        <input type="hidden" id="page" value="{{ current_page }}" />
-        <input type="hidden" id="result_size" value="{{ result_size }}" />
-        <input type="hidden" id="overview_url" value="{{ url_for('overview_content') }}" />
-        <ul class="pagination footer">
-            <li>
-                <span class="text-limit">Found {{ result_size }} Playlists</span>
-                <br />
-                <span class="text-limit">Some results may be hidden by filters</span>
-            </li>
-        </ul>
+<input type="hidden" id="limit" value="{{ limit }}">
+<input type="hidden" id="order" value="{{ order }}">
+<input type="hidden" id="asc" value="{{ asc }}">
+<input type="hidden" id="page" value="{{ current_page }}">
+<input type="hidden" id="result_size" value="{{ result_size }}">
+<input type="hidden" id="overview_url" value="{{ url_for('overview_content') }}">
+{% endblock %}
 
-
-    
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/overview.js') }}"></script>
 {% endblock %}

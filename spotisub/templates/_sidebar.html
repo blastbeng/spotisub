@@ -1,0 +1,43 @@
+{% set ep = request.endpoint or '' %}
+{% set view_args = request.view_args or {} %}
+<aside id="sidebar" class="app-sidebar">
+    <a class="app-brand" href="{{ url_for('overview', page=1) }}">
+        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
+        <span class="app-brand-name">Spotisub
+            <span class="app-brand-version">Spotify &rarr; Subsonic</span>
+        </span>
+    </a>
+
+    <nav class="sidebar-scroll" aria-label="Main navigation">
+        <div class="nav-section">Library</div>
+        <a class="nav-link{{ ' is-active' if ep in ['overview', 'overview_content'] }}" href="{{ url_for('overview', page=1) }}">
+            <i class="fa fa-gauge-high" aria-hidden="true"></i> Overview
+        </a>
+        <a class="nav-link{{ ' is-active' if ep == 'playlists' and view_args.get('missing_only', 0) == 0 }}" href="{{ url_for('playlists', missing_only=0) }}">
+            <i class="fa fa-list-check" aria-hidden="true"></i> Manage
+        </a>
+        <a class="nav-link{{ ' is-active' if ep == 'playlists' and view_args.get('missing_only', 0) == 1 }}" href="{{ url_for('playlists', missing_only=1) }}">
+            <i class="fa fa-triangle-exclamation" aria-hidden="true"></i> Missing
+        </a>
+
+        <div class="nav-section">System</div>
+        <a class="nav-link{{ ' is-active' if ep == 'tasks' }}" href="{{ url_for('tasks') }}">
+            <i class="fa fa-clock-rotate-left" aria-hidden="true"></i> Tasks
+        </a>
+        <a class="nav-link{{ ' is-active' if ep == 'logs' }}" href="{{ url_for('logs') }}">
+            <i class="fa fa-terminal" aria-hidden="true"></i> Logs
+        </a>
+        <a class="nav-link" href="javascript:void(0);" onclick="checkSubsonicStatus()">
+            <i class="fa fa-server" aria-hidden="true"></i> Check Subsonic
+        </a>
+    </nav>
+
+    <div class="sidebar-footer">
+        <a class="nav-link" href="javascript:void(0);" id="authenticate-spotify-btn" onclick="authenticateSpotify()">
+            <i class="fa-brands fa-spotify" aria-hidden="true"></i> Authenticate Spotify
+        </a>
+        <a class="nav-link" href="{{ url_for('logout') }}">
+            <i class="fa fa-arrow-right-from-bracket" aria-hidden="true"></i> Log out
+        </a>
+    </div>
+</aside>

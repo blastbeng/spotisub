@@ -57,8 +57,10 @@ logging.info('(%s) Searching %s in your music library',
              str(threading.current_thread().ident), track['name'])
 ```
 
-**Templates and JS** — Jinja, Bootstrap 3, vanilla JS. Route URLs are positional; add a
-new route variant instead of reordering an existing one.
+**Templates and JS** — Jinja, a dependency-free design system (`spotisub/static/css/app.css`)
+and vanilla JS (no jQuery, Bootstrap or build step). Shared table/pagination markup lives in
+`spotisub/templates/_macros.html`. Route URLs are positional; add a new route variant instead
+of reordering an existing one.
 
 **Behaviour that must not change silently** — the matching pipeline, the
 `subsonic_song_id IS NULL AND subsonic_artist_id IS NULL` definition of "missing", the

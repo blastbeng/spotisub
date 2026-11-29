@@ -1,81 +1,66 @@
-$(document).ready(function() {
-    // Function to detect log level from log message
-    function getLogLevel(logMessage) {
-        // Check for log level keywords at the start or after timestamp
-        if (logMessage.includes(' ERROR ')) {
-            return 'error';
-        } else if (logMessage.includes(' WARNING ') || logMessage.includes(' WARN ')) {
-            return 'warning';
-        } else if (logMessage.includes(' INFO ')) {
-            return 'info';
-        } else if (logMessage.includes(' DEBUG ')) {
-            return 'debug';
-        }
-        return 'default';
-    }
-    
-    // Function to get CSS class for log level
-    function getLogClass(logLevel) {
-        switch(logLevel) {
-            case 'error':
-                return 'log-error';
-            case 'warning':
-                return 'log-warning';
-            case 'info':
-                return 'log-info';
-            case 'debug':
-                return 'log-debug';
-            default:
-                return 'log-default';
-        }
-    }
-    
-    // Function to create and add log entry
-    function addLogEntry(logMessage) {
-        var ul = document.getElementById('output-log');
-        var li = document.createElement("li");
-        var logLevel = getLogLevel(logMessage);
-        var logClass = getLogClass(logLevel);
-        
-        li.className = logClass;
-        li.appendChild(document.createTextNode(logMessage));
-        ul.appendChild(li);
-        
-        var msgdiv = document.getElementById('output-log-div');
-        msgdiv.scrollTop = msgdiv.scrollHeight;
-    }
-    
-    window.addEventListener('resize', function(event){
-        var msgdiv = document.getElementById('output-log-div');
-        msgdiv.scrollIntoView(false);
-        var header_baseh = $("#header-base").height();
-        var height_def = $(window).height() - header_baseh;
-        msgdiv.style.height = height_def + "px";
-        msgdiv.scrollTop = msgdiv.scrollHeight;
-    });
+/* Logs page: colour by level and follow the tail over socket.io. */
+'use strict';
 
-    var msgdiv = document.getElementById('output-log-div');
-    msgdiv.scrollIntoView(false);
-    var header_baseh = $("#header-base").height();
-    var height_def = $(window).height() - header_baseh;
-    msgdiv.style.height = height_def + "px";
-    msgdiv.scrollTop = msgdiv.scrollHeight;
-    
-    // Apply log classes to existing log entries on page load
-    var logList = document.getElementById('output-log');
-    if (logList) {
-        var listItems = logList.getElementsByTagName('li');
-        for (var i = 0; i < listItems.length; i++) {
-            var logMessage = listItems[i].textContent;
-            var logLevel = getLogLevel(logMessage);
-            var logClass = getLogClass(logLevel);
-            listItems[i].className = logClass;
-        }
+function logLevel(message) {
+    if (message.indexOf(' ERROR ') !== -1) {
+        return 'log-error';
     }
-    
-    socket.on('log_response', function(msg, cb) {
-        if (msg.status == 1) {
-            addLogEntry(msg.data);
-        } 
+    if (message.indexOf(' WARNING ') !== -1 || message.indexOf(' WARN ') !== -1) {
+        return 'log-warning';
+    }
+    if (message.indexOf(' INFO ') !== -1) {
+        return 'log-info';
+    }
+    if (message.indexOf(' DEBUG ') !== -1) {
+        return 'log-debug';
+    }
+    return 'log-default';
+}
+
+function applyLogClass(node) {
+    node.className = logLevel(node.textContent || '');
+}
+
+function scrollLogsToBottom() {
+    var box = document.getElementById('output-log-div');
+    if (box) {
+        box.scrollTop = box.scrollHeight;
+    }
+}
+
+function appendLog(message) {
+    var list = document.getElementById('output-log');
+    if (!list) {
+        return;
+    }
+    var box = document.getElementById('output-log-div');
+    var atBottom = box ? (box.scrollHeight - box.scrollTop - box.clientHeight) < 40 : true;
+
+    var item = document.createElement('li');
+    item.className = logLevel(message);
+    item.appendChild(document.createTextNode(message));
+    list.appendChild(item);
+
+    if (atBottom) {
+        scrollLogsToBottom();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    var list = document.getElementById('output-log');
+    if (list) {
+        Array.prototype.forEach.call(list.getElementsByTagName('li'), applyLogClass);
+    }
+    scrollLogsToBottom();
+
+    var socket = getSocket();
+    if (!socket) {
+        return;
+    }
+
+    socket.on('log_response', function (msg) {
+        if (msg && Number(msg.status) === 1) {
+            appendLog(msg.data);
+        }
     });
 });
