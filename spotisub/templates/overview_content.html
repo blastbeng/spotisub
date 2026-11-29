@@ -1,41 +1,41 @@
 {% for playlist in playlists %}
-<tr id="{{ playlist["uuid"] }}">
-<td id="table-image">
-    <img class="InfoDetails-poster-overview" alt="{{ playlist["subsonic_playlist_name"] }}" onclick="location.href='{{ url_for('playlist', uuid=playlist["uuid"], page=1, limit=25, order='spotify_song.title', asc=1) }}'" 
-    src="{% if playlist["image"] != '' %}{{ playlist["image"] }}{% else %}{{ url_for('static', filename='img/logo.png') }}{% endif %}">
-</td>
-<td id="table-href"><a href="{{ url_for('playlist', uuid=playlist["uuid"], page=1, limit=25, order='spotify_song.title', asc=1) }}" class="normal-href">{{ playlist["subsonic_playlist_name"] }}</a></td>
-<td id="table-type">{{ playlist["type_desc"] }}</td>
-<td id="table-spotify-link">
-        {% if playlist["type"] == "user_playlists" %}
-            <a href="{{ playlist["spotify_playlist_link"] }}" class="article normal-href" target="_blank">
-                View Playlist on Spotify
-            </a>
-        {% elif (playlist["type"] == "artist_recommendations") or (playlist["type"] == "artist_top_tracks") %}
-            <a href="{{ playlist["spotify_playlist_link"] }}" class="article normal-href" target="_blank">
-                View Artist on Spotify
+<tr id="{{ playlist['uuid'] }}">
+    <td class="cell-poster">
+        <img class="InfoDetails-poster-overview"
+             alt=""
+             loading="lazy"
+             src="{{ playlist['image'] if playlist['image'] else url_for('static', filename='img/logo.png') }}"
+             onclick="location.href='{{ url_for('playlist', uuid=playlist['uuid'], page=1, limit=25, order='spotify_song.title', asc=1) }}'">
+    </td>
+    <td class="cell-name">
+        <a href="{{ url_for('playlist', uuid=playlist['uuid'], page=1, limit=25, order='spotify_song.title', asc=1) }}">{{ playlist['subsonic_playlist_name'] }}</a>
+    </td>
+    <td class="cell-type cell-muted">{{ playlist['type_desc'] }}</td>
+    <td class="cell-spotify">
+        {% if playlist['spotify_playlist_link'] %}
+            <a class="chip" href="{{ playlist['spotify_playlist_link'] }}" target="_blank" rel="noopener">
+                <i class="fa-brands fa-spotify" aria-hidden="true"></i>&nbsp;Open
             </a>
         {% else %}
-            <a href="https://open.spotify.com/" class="article normal-href" target="_blank">
-                View on Spotify
-            </a>
+            <span class="cell-muted">&mdash;</span>
         {% endif %}
-</td>
-<td id="table-progress">
-    <div class="progress-bar__wrapper">
-        <label class="progress-bar__value" htmlFor="progress-bar"> {{ playlist["matched"] }}/{{ playlist["total"] }} </label>
-        {% if playlist["percentage"] <= 20 %}
-            <progress id="progress-bar" style="--color:#ff3030;" value="{{ playlist["matched"] }}" max="{{ playlist["total"] }}"></progress>
-        {% elif playlist["percentage"] > 20 and playlist["percentage"] <= 40 %}
-            <progress id="progress-bar" style="--color:#ff9029;" value="{{ playlist["matched"] }}" max="{{ playlist["total"] }}"></progress>
-        {% elif playlist["percentage"] > 40 and playlist["percentage"] <= 60 %}
-            <progress id="progress-bar" style="--color:#a742ff;" value="{{ playlist["matched"] }}" max="{{ playlist["total"] }}"></progress>
-        {% elif playlist["percentage"] > 60 and playlist["percentage"] <= 80 %}
-            <progress id="progress-bar" style="--color:#524fff;" value="{{ playlist["matched"] }}" max="{{ playlist["total"] }}"></progress>
-        {% else %}
-            <progress id="progress-bar" style="--color:#31a348;" value="{{ playlist["matched"] }}" max="{{ playlist["total"] }}"></progress>
-        {% endif %}
-    </div>
-</td>
+    </td>
+    <td class="cell-progress">
+        <div class="progress-wrap">
+            <span class="progress-value">{{ playlist['matched'] }}/{{ playlist['total'] }} tracks</span>
+            {% if playlist['percentage'] <= 20 %}
+                {% set bar_color = '#e5534b' %}
+            {% elif playlist['percentage'] <= 40 %}
+                {% set bar_color = '#e08c2f' %}
+            {% elif playlist['percentage'] <= 60 %}
+                {% set bar_color = '#a371f7' %}
+            {% elif playlist['percentage'] <= 80 %}
+                {% set bar_color = '#4c8bf5' %}
+            {% else %}
+                {% set bar_color = '#159957' %}
+            {% endif %}
+            <progress class="row-progress" style="--color:{{ bar_color }};" value="{{ playlist['matched'] }}" max="{{ playlist['total'] or 1 }}"></progress>
+        </div>
+    </td>
 </tr>
 {% endfor %}

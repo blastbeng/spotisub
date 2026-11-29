@@ -10,10 +10,13 @@ Each row is a playlist Spotisub manages on your server.
 |---|---|
 | **Playlist Name** | The name on the Subsonic server, normally `Spotisub - <name>` |
 | **Type** | Which job owns it: `user_playlists`, `saved_tracks`, `artist_top_tracks`, ... |
-| **Link** | Opens the playlist on Spotify (or a generic Spotify link for generated ones) |
-| **Tracks** | How many tracks matched / how many the Spotify playlist has |
+| **Spotify** | Opens the playlist on Spotify (or a generic Spotify link for generated ones) |
+| **Tracks matched** | How many tracks matched / how many the Spotify playlist has |
 
-Click a row to open the [playlist detail](playlist-detail.md).
+Click the playlist name or its poster to open the [playlist detail](playlist-detail.md).
+The **View** button switches the table to a poster grid. The dashboard opens in the
+dark theme; the moon/sun button in the top bar switches to light and remembers your
+choice in the browser.
 
 ## Where the rows come from
 

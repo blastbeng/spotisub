@@ -1,25 +1,38 @@
 {% extends 'base.html' %}
-{% import 'bootstrap/wtf.html' as wtf %}
 
-{% block app_content %}
-<div class="row">
-    <div class="col-md-12 text-center">
-        <!-- Flash message -->
-        {% include '_flash_message.html' %}
-        <!-- End of flash message -->
-        <h1><img src="{{ url_for('static', filename='img/logo.png') }}" id="sidebarCollapse" alt="Spotisub" width="34px" height="34px" id="logo" class="logo">  
-        </img>{{ title }}</h1>
+{% block auth_content %}
+<form method="POST" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="auth-head">
+        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
+        <div class="auth-title">{{ title }}</div>
     </div>
-</div>
-    <div class="row">
-        <div class="col-md-4">
-            <!-- Emtpy column -->
-        </div>
-        <div class="col-md-4">
-            {{ wtf.quick_form(form) }}
-        </div>
-        <div class="col-md-4">
-            <!-- Emtpy column -->
-        </div>
+    <p class="auth-subtitle">Sign in to manage your Spotisub playlists.</p>
+
+    <div class="form-field">
+        <label for="username">Username</label>
+        <input class="input" type="text" id="username" name="username" value="{{ form.username.data or '' }}" autocomplete="username" autofocus>
+        {% for error in form.username.errors %}
+            <div class="field-error">{{ error }}</div>
+        {% endfor %}
     </div>
+
+    <div class="form-field">
+        <label for="password">Password</label>
+        <input class="input" type="password" id="password" name="password" autocomplete="current-password">
+        {% for error in form.password.errors %}
+            <div class="field-error">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="checkbox-field">
+        <input type="checkbox" id="remember_me" name="remember_me" {% if form.remember_me.data %}checked{% endif %}>
+        <label for="remember_me">{{ form.remember_me.label.text }}</label>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">{{ form.submit.label.text }}</button>
+
+    <p class="auth-footer">Credentials are stored locally by Spotisub.</p>
+</form>
 {% endblock %}

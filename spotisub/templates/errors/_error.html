@@ -1,0 +1,12 @@
+<div class="empty-state" style="padding: 8px 0;">
+    <i class="fa {{ icon }}" aria-hidden="true"></i>
+    <h3>{{ heading }}</h3>
+    <p>{{ message }}</p>
+    <p style="margin-top: 18px;">
+        {% if current_user.is_authenticated %}
+        <a class="btn btn-primary" href="{{ url_for('overview') }}">Back to overview</a>
+        {% else %}
+        <a class="btn btn-primary" href="{{ url_for('login') }}">Go to sign in</a>
+        {% endif %}
+    </p>
+</div>

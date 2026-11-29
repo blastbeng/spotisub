@@ -1,66 +1,63 @@
 {% extends 'base.html' %}
 
-{% block current_user_content %}
-    <!-- Flash message -->
-    {% include '_flash_message.html' %}
-    <!-- End of flash message -->
-        {% include 'header.html' %}
-         <div class="table-container">
-            <table id="data" class="table table-striped">
-                <thead>
-                <tr>
-                    <th></th>
-                    <th>Status</th>
-                    <th>Task Name</th>
-                    <th>Param</th>
-                    <th>Interval</th>
-                    <th>Next Execution</th>
-                </tr>
-                </thead>
-                <tbody>
-                {% for task in tasks %}
-                <tr>
-                    <td>
-                        {% if task["running"] == "1" %}
-                            <i id="spinner_{{task["id"]}}" class="svg-fa-spin-task fa fa-sync" aria-hidden="true"></i>
-                        {% else %}
-                            {% if task["id"] == "reimport_all" %}
-                                <i id="spinner_{{task["id"]}}" class="svg-fa-task fa fa-pause" aria-hidden="true"></i>
-                            {% else %}
-                                <i id="spinner_{{task["id"]}}" class="svg-fa-spin-task fa fa-spinner" aria-hidden="true"></i>
-                            {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if task["running"] == "1" %}
-                            Running
-                        {% else %}
-                            {% if task["id"] == "reimport_all" %}
-                                Inactive
-                            {% else %}
-                                Waiting
-                            {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {{ task["type_desc"] }}
-                    </td>
-                    <td>
-                        {% if task["id"] == "reimport_all" %}
-                            <a href="{{ url_for('overview') }}" class="normal-href">{{ task["type_desc"] }}</a>
-                        {% else %}
-                            <a href="{{ url_for('playlist', uuid=task["uuid"], page=1, limit=25, order='spotify_song.title', asc=1) }}" class="normal-href">{{ task["args"] }}</a>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {{ task["interval"] }}
-                    </td>
-                    <td>
-                        {{ task["next_execution"] }}
-                    </td>
-                </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        </div>
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Tasks</h1>
+        <p class="page-subtitle">Background jobs and the next time each one is scheduled to run</p>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th class="cell-status"></th>
+                <th>Status</th>
+                <th>Task</th>
+                <th>Target</th>
+                <th>Interval</th>
+                <th>Next run</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for task in tasks %}
+            <tr>
+                <td class="cell-status">
+                    {% if task['running'] == '1' %}
+                        <i id="spinner_{{ task['id'] }}" class="svg-fa-spin-task fa fa-sync" aria-hidden="true"></i>
+                    {% elif task['id'] == 'reimport_all' %}
+                        <i id="spinner_{{ task['id'] }}" class="svg-fa-task fa fa-pause" aria-hidden="true"></i>
+                    {% else %}
+                        <i id="spinner_{{ task['id'] }}" class="svg-fa-task fa fa-spinner" aria-hidden="true"></i>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if task['running'] == '1' %}
+                        <span class="status status-ok" title="Running"><i class="fa fa-bolt" aria-hidden="true"></i></span>
+                    {% elif task['id'] == 'reimport_all' %}
+                        <span class="status status-empty" title="Inactive"><i class="fa fa-pause" aria-hidden="true"></i></span>
+                    {% else %}
+                        <span class="status status-partial" title="Waiting"><i class="fa fa-hourglass-half" aria-hidden="true"></i></span>
+                    {% endif %}
+                </td>
+                <td>{{ task['type_desc'] }}</td>
+                <td>
+                    {% if task['id'] == 'reimport_all' %}
+                        <a href="{{ url_for('overview') }}">{{ task['type_desc'] }}</a>
+                    {% else %}
+                        <a href="{{ url_for('playlist', uuid=task['uuid'], page=1, limit=25, order='spotify_song.title', asc=1) }}">{{ task['args'] }}</a>
+                    {% endif %}
+                </td>
+                <td class="cell-muted">{{ task['interval'] }}</td>
+                <td class="cell-muted">{{ task['next_execution'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/tasks.js') }}"></script>
 {% endblock %}

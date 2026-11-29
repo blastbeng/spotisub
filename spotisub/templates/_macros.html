@@ -1,0 +1,162 @@
+{# Shared Jinja building blocks. Import with: {% import '_macros.html' as ui %} #}
+
+{% macro _url(ep, base_args, overrides) %}
+{%- set q = base_args.copy() -%}
+{%- set _ = q.update(overrides) -%}
+{{- url_for(ep, **q) -}}
+{% endmacro %}
+
+
+{% macro sort_th(label, key, ep, base_args, current_page, limit, order, asc) %}
+{%- set next_asc = 0 if (order == key and asc == 1) else 1 -%}
+<th class="th-sort{{ ' is-sorted' if order == key }}">
+    <a class="sort-link"
+       href="{{ _url(ep, base_args, {'page': current_page, 'limit': limit, 'order': key, 'asc': next_asc}) }}">
+        <span>{{ label }}</span>
+        {% if order == key %}
+            <i class="fa fa-sort-{{ 'asc' if asc == 1 else 'desc' }}" aria-hidden="true"></i>
+        {% else %}
+            <i class="fa fa-sort" aria-hidden="true"></i>
+        {% endif %}
+    </a>
+</th>
+{% endmacro %}
+
+
+{% macro pager(ep, base_args, current_page, total_pages, prev_page, next_page, pagination_array, limit, order, asc, result_size, shown) %}
+{% if result_size %}
+<ul class="pager">
+    {% if current_page != 1 %}
+    <li><a class="page-link" href="{{ _url(ep, base_args, {'page': prev_page, 'limit': limit, 'order': order, 'asc': asc}) }}" aria-label="Previous page">&lsaquo;</a></li>
+    {% endif %}
+    {% for p in pagination_array %}
+    <li>
+        <a class="page-link{{ ' is-active' if p == current_page }}"
+           href="{{ _url(ep, base_args, {'page': p, 'limit': limit, 'order': order, 'asc': asc}) }}">{{ p }}</a>
+    </li>
+    {% endfor %}
+    {% if current_page != total_pages %}
+    <li><a class="page-link" href="{{ _url(ep, base_args, {'page': next_page, 'limit': limit, 'order': order, 'asc': asc}) }}" aria-label="Next page">&rsaquo;</a></li>
+    {% endif %}
+
+    <li>
+        <label class="sr-only" for="page-size">Items per page</label>
+        <select id="page-size" class="page-size" onchange="location = this.value;">
+            {% for size in [25, 50, 100, 250, 500] %}
+            <option value="{{ _url(ep, base_args, {'page': 1, 'limit': size, 'order': order, 'asc': asc}) }}"{% if limit == size %} selected{% endif %}>{{ size }}</option>
+            {% endfor %}
+        </select>
+    </li>
+    <li class="pager-meta">
+        {% if result_size %}
+            {{ (current_page * limit) - limit + 1 }}&ndash;{{ (current_page * limit) - limit + shown }} of {{ result_size }}
+        {% endif %}
+    </li>
+</ul>
+{% endif %}
+{% endmacro %}
+
+
+{% macro status_icon(ignored, ignored_pl, subsonic_song_id, has_song) %}
+{% if has_song %}
+    {% if ignored == 1 %}
+        <span class="status status-ignored" title="Ignored in every playlist"><i class="fa fa-ban" aria-hidden="true"></i></span>
+    {% elif ignored_pl == 1 %}
+        <span class="status status-partial" title="Ignored in this playlist"><i class="fa fa-minus-circle" aria-hidden="true"></i></span>
+    {% elif subsonic_song_id is none %}
+        <span class="status status-missing" title="Missing from Subsonic"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i></span>
+    {% else %}
+        <span class="status status-ok" title="Matched with a Subsonic track"><i class="fa fa-check" aria-hidden="true"></i></span>
+    {% endif %}
+{% else %}
+    <span class="status status-empty" title="This playlist is empty"><i class="fa fa-battery-empty" aria-hidden="true"></i></span>
+{% endif %}
+{% endmacro %}
+
+
+{% macro artist_links(names, ignored, uuids) %}
+{% if names %}
+    {% set flag = namespace(shown=false) %}
+    {% for value in ((ignored or '').split(',') | unique) %}
+        {% if not flag.shown and value == '1' %}
+            <i class="fa fa-ban text-danger" title="{{ 'This artist is marked as ignored' if ((names.split(','))|length) == 1 else 'Some of these artists are marked as ignored' }}"></i>
+            {% set flag.shown = true %}
+        {% endif %}
+    {% endfor %}
+    {# names and uuids are comma-joined in the same order; pair them by index #}
+    {% set uuid_list = uuids.split(',') if uuids else [] %}
+    {% for name in names.split(',') %}
+        {% set index = loop.index0 %}
+        {% if index < uuid_list|length and uuid_list[index] %}
+            <a class="chip" href="{{ url_for('artist', uuid=uuid_list[index]) }}">{{ name }}</a>
+        {% else %}
+            <span class="chip">{{ name }}</span>
+        {% endif %}
+    {% endfor %}
+{% endif %}
+{% endmacro %}
+
+
+{% macro song_actions(relation_uuid, ignored_pl, song_uuid, ignored, subsonic_song_id) %}
+{% if relation_uuid %}
+    {% if ignored_pl == 1 %}
+    <a href="javascript:void(0)" title="Stop ignoring in this playlist"
+       onclick="callUrlAndReload('{{ url_for('ignore', type='song_pl', uuid=relation_uuid, value='0') }}')">
+        <i class="fa fa-plus" aria-hidden="true"></i>
+    </a>
+    {% else %}
+    <a href="javascript:void(0)" title="Ignore in this playlist"
+       onclick="callUrlAndReload('{{ url_for('ignore', type='song_pl', uuid=relation_uuid, value='1') }}')">
+        <i class="fa fa-eraser" aria-hidden="true"></i>
+    </a>
+    {% endif %}
+{% endif %}
+
+{% if song_uuid %}
+    {% if ignored == 1 %}
+    <a href="javascript:void(0)" title="Stop ignoring in every playlist"
+       onclick="callUrlAndReload('{{ url_for('ignore', type='song', uuid=song_uuid, value='0') }}')">
+        <i class="fa fa-plus-square" aria-hidden="true"></i>
+    </a>
+    {% else %}
+    <a href="javascript:void(0)" class="is-danger" title="Ignore in every playlist"
+       onclick="callUrlAndReload('{{ url_for('ignore', type='song', uuid=song_uuid, value='1') }}')">
+        <i class="fa fa-trash" aria-hidden="true"></i>
+    </a>
+    {% endif %}
+
+    {% if subsonic_song_id is none %}
+    <i class="fa fa-download static" title="Missing from Subsonic &mdash; can be fetched with SPOTDL" aria-hidden="true"></i>
+    {% endif %}
+{% endif %}
+{% endmacro %}
+
+
+{% macro song_row(row, song_uuid, playlist_uuid, title, album_uuid, album_name, limit, title_href=none) %}
+<tr>
+    <td class="cell-status">{{ status_icon(row.ignored, row.ignored_pl, row.subsonic_song_id, song_uuid is not none) }}</td>
+    <td class="cell-title">
+        {% if title %}
+            {% if title_href %}<a href="{{ title_href }}">{{ title }}</a>{% else %}{{ title }}{% endif %}
+        {% else %}
+            <span class="cell-muted">&mdash;</span>
+        {% endif %}
+    </td>
+    <td class="cell-artists">{{ artist_links(row.spotify_artist_names, row.spotify_artist_ignored, row.spotify_artist_uuids) }}</td>
+    <td class="cell-album">
+        {% if album_name %}
+            {% if row.spotify_album_ignored == 1 %}<i class="fa fa-ban text-danger" title="This album is marked as ignored"></i>{% endif %}
+            <a href="{{ url_for('album', uuid=album_uuid) }}">{{ album_name }}</a>
+        {% else %}
+            <span class="cell-muted">&mdash;</span>
+        {% endif %}
+    </td>
+    <td class="cell-playlist">
+        {% if row.ignored_whole_pl == 1 %}<i class="fa fa-ban text-danger" title="This playlist is marked as ignored"></i>{% endif %}
+        {% if row.subsonic_playlist_name %}
+            <a href="{{ url_for('playlist', uuid=playlist_uuid, page=1, limit=limit, order='spotify_song.title', asc=1) }}">{{ row.subsonic_playlist_name }}</a>
+        {% endif %}
+    </td>
+    <td class="cell-actions">{{ song_actions(row.relation_uuid, row.ignored_pl, song_uuid, row.ignored, row.subsonic_song_id) }}</td>
+</tr>
+{% endmacro %}

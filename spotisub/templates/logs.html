@@ -1,18 +1,28 @@
 {% extends 'base.html' %}
 
-{% block current_user_content %}
-    <!-- Flash message -->
-    {% include '_flash_message.html' %}
-    <!-- End of flash message -->
-        {% include 'header.html' %}
-        {% include 'toolbar.html'%}
-        <div id="output-log-div" class="output-log-div">
-            <ul id="output-log" class="output-log-pre">
-                {% for line in lines %}
-                <li>
-                    {{ line }}
-                </li>
-                {% endfor %}
-            </ul>
-        </div>
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Logs</h1>
+        <p class="page-subtitle">Live output of <code>cache/spotisub.log</code></p>
+    </div>
+</div>
+
+<div class="logs-shell">
+    <div class="logs-head">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <span>spotisub.log</span>
+    </div>
+    <div id="output-log-div" class="output-log-div">
+        <ul id="output-log" class="output-log-pre">
+            {% for line in lines %}
+            <li>{{ line }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/logs.js') }}"></script>
 {% endblock %}

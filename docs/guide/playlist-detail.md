@@ -13,7 +13,7 @@ Opening a playlist from the dashboard shows one row per Spotify track in it, wit
 |---|---|
 | :material-refresh: **Rescan and reimport** | Re-read the Spotify playlist and rewrite the Subsonic one |
 | :material-eye-off: **Ignore / un-ignore playlist** | Skip this playlist in every future import |
-| **Filter / Sort / View** | Same as everywhere else |
+| **Sort** | Same as everywhere else (column headers and the Sort menu) |
 | :material-download: **Download** (per row) | Send that track to spotdl |
 
 The ignore button toggles. A playlist marked ignored keeps its existing Subsonic
