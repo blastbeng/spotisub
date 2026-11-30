@@ -734,9 +734,11 @@ def match_with_subsonic_track(
                 matched_track["title"],
                 matched_track["album"],
                 playlist_info["name"])
-            check_pysonic_connection().createPlaylist(
-                playlistId=playlist_info["subsonic_playlist_id"],
-                songIds=comparison_helper.song_ids)
+            # The playlist is written once, with the whole id list, by
+            # write_playlist() after every track has been matched. Sending the
+            # growing list on every match made an import of N tracks cost N
+            # API calls carrying up to N ids each, which timed out on large
+            # playlists. song_ids is still the in-memory duplicate guard.
 
     return comparison_helper
 
