@@ -8,6 +8,14 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.1] - 2026-11-30
+
+### Changed
+- A playlist import now writes the playlist on your music server **once**, after the last track of the run has been matched, instead of after every matched track. Importing 1000 tracks used to send 1000 playlist updates carrying a growing id list (up to 1000 ids each); it is now one request, so large imports stop stalling or timing out on the server.
+
+### Upgrade notes
+- The server-side playlist stays unchanged (empty on a first import) until a run reaches its end. Matches are still stored in `cache/spotisub.db` as they are found, so a run that is interrupted loses nothing: the next one fills the playlist.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added
@@ -259,6 +267,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.1]: https://github.com/blastbeng/spotisub/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/blastbeng/spotisub/compare/v0.3.14...v0.4.0
 [0.3.14]: https://github.com/blastbeng/spotisub/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/blastbeng/spotisub/compare/v0.3.12...v0.3.13

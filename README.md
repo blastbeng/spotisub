@@ -122,10 +122,15 @@ if you want to understand every line.
 
 | Step | What happens |
 |---|---|
-| **1. ISRC → MBID** | Each Spotify track carries an ISRC. That is resolved to MusicBrainz recording MBIDs, which are looked up in your library's `musicBrainzId` tags. A hit is added straight away. |
+| **1. ISRC → MBID** | Each Spotify track carries an ISRC. That is resolved to MusicBrainz recording MBIDs, which are looked up in your library's `musicBrainzId` tags. A hit is recorded straight away. |
 | **2. Text comparison** *(off by default)* | Only when step 1 finds nothing **and** `TEXT_COMAPRE_MATCHING_ENABLED=1`: titles and artists are normalised and compared against the server's search results. |
 | **3. Exclusion words** | `EXCLUDED_WORDS` (`acoustic,instrumental,demo` by default) drops candidates **from the text comparison only**. An MBID match is always accepted, because it is an exact identity match. |
 | **4. Missing** | Anything still unmatched is stored as a *missing* row and listed on the *Missing* page, where you can ignore it, or ignore its album/artist/playlist. |
+
+The playlist on your server is written once, after the last track of a run has been
+matched, so it stays unchanged until that run finishes. Matches are stored in
+`cache/spotisub.db` as they are found, so a run that stops halfway loses nothing: the
+next run fills the playlist with everything it matched.
 
 The full explanation, including how to fix missing `musicBrainzId` tags, is in
 [How matching works](https://blastbeng.github.io/spotisub/guide/matching/).

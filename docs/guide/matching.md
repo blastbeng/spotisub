@@ -24,8 +24,11 @@ For every track in a Spotify playlist:
 5. **Exclusions.** `EXCLUDED_WORDS` is applied to the *candidate's* title and album
    **only in the text-comparison path**. MBID matches are never rejected by an excluded
    word.
-6. **Persist.** Every outcome is written to `cache/spotisub.db`, matched or missing, then
-   the playlist is (re)written with the matched song ids.
+6. **Persist.** Every outcome is written to `cache/spotisub.db`, matched or missing, as
+   soon as it is known. The Subsonic playlist itself is written **once**, after the last
+   track, with the full list of matched song ids — one request per playlist instead of
+   one per track. The playlist therefore stays empty (or keeps its previous content)
+   until the run reaches its end.
 
 ## Why MBID first
 
