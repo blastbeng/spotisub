@@ -8,6 +8,14 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.2] - 2026-12-02
+
+### Changed
+- The container image now installs the same dependency versions on every rebuild. `spotipy` 2.26.0, `py-sonic` 1.2.0, `spotdl` 4.4.3, `pyarr` 5.2.0, `musicbrainzngs` 0.7.1, `greenlet` 3.5.6 and `ffmpeg` 1.4 were floating, so rebuilding an existing tag could silently install an untested release: `spotdl` 4.6 already requires Python 3.11 and `pyarr` 6.9 requires Python 3.12, while the image ships Python 3.10.
+
+### Upgrade notes
+- Nothing to do. Future dependency bumps will be their own releases.
+
 ## [0.4.1] - 2026-11-30
 
 ### Changed
@@ -267,6 +275,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.2]: https://github.com/blastbeng/spotisub/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/blastbeng/spotisub/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/blastbeng/spotisub/compare/v0.3.14...v0.4.0
 [0.3.14]: https://github.com/blastbeng/spotisub/compare/v0.3.13...v0.3.14
