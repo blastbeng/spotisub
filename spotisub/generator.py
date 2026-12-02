@@ -135,7 +135,7 @@ def init_artists_recommendations():
     if os.environ.get(constants.ARTIST_GEN_SCHED,
                       constants.ARTIST_GEN_SCHED_DEFAULT_VALUE) != "0":
         playlist_infos = database.select_playlist_info_by_type(
-            constants.JOB_ATT_ID)
+            constants.JOB_AR_ID)
         if len(playlist_infos) > 0:
             playlist_info = random.choice(playlist_infos)
             if playlist_info is not None and playlist_info.uuid is not None:
@@ -253,29 +253,22 @@ def artist_top_tracks(uuid):
             logging.warning('(%s) Artist: %s Not found!', str(
                 threading.current_thread().ident), playlist_info_db.import_arg)
 
-    if os.environ.get(constants.ARTIST_GEN_SCHED,
-                      constants.ARTIST_GEN_SCHED_DEFAULT_VALUE) == "0":
+    artist_names = subsonic_helper.get_artists_array_names()
+    if len(artist_names) > 0 and os.environ.get(
+            constants.ARTIST_TOP_GEN_SCHED,
+            constants.ARTIST_TOP_GEN_SCHED_DEFAULT_VALUE) != "0":
+        playlist_infos = database.select_playlist_info_by_type(
+            constants.JOB_ATT_ID)
+        if len(playlist_infos) > 0:
+            playlist_info_rnd = random.choice(playlist_infos)
+            if playlist_info_rnd is not None and playlist_info_rnd.uuid is not None \
+                    and scheduler.get_job(id=constants.JOB_ATT_ID) is not None:
+                scheduler.modify_job(
+                    args=[playlist_info_rnd.uuid],
+                    id=constants.JOB_ATT_ID)
+    else:
         if scheduler.get_job(id=constants.JOB_ATT_ID) is not None:
             scheduler.remove_job(id=constants.JOB_ATT_ID)
-    else:
-        artist_names = subsonic_helper.get_artists_array_names()
-        if len(artist_names) > 0 and os.environ.get(
-                constants.ARTIST_TOP_GEN_SCHED,
-                constants.ARTIST_TOP_GEN_SCHED_DEFAULT_VALUE) != "0":
-            artist_name = random.choice(artist_names)
-            playlist_infos = database.select_playlist_info_by_type(
-                constants.JOB_ATT_ID)
-            if len(playlist_infos) > 0:
-                playlist_info_rnd = random.choice(playlist_infos)
-                if playlist_info_rnd is not None and playlist_info_rnd.uuid is not None and scheduler.get_job(
-                        id=constants.JOB_ATT_ID) is not None:
-                    scheduler.modify_job(
-                        args=[playlist_info_rnd.uuid],
-                        id=constants.JOB_ATT_ID
-                    )
-        else:
-            if scheduler.get_job(id=constants.JOB_ATT_ID) is not None:
-                scheduler.remove_job(id=constants.JOB_ATT_ID)
 
 
 def show_recommendations_for_artist(uuid):
@@ -327,9 +320,8 @@ def show_recommendations_for_artist_run(uuid):
     else:
         artist_names = subsonic_helper.get_artists_array_names()
         if len(artist_names) > 0:
-            artist_name = random.choice(artist_names)
             playlist_infos = database.select_playlist_info_by_type(
-                constants.JOB_ATT_ID)
+                constants.JOB_AR_ID)
             if len(playlist_infos) > 0:
                 playlist_info_rnd = random.choice(playlist_infos)
                 if playlist_info_rnd is not None and playlist_info_rnd.uuid is not None and scheduler.get_job(
