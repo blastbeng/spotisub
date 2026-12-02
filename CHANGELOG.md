@@ -8,6 +8,17 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.3] - 2026-12-02
+
+### Fixed
+
+- Artist top-tracks playlists keep refreshing when the deprecated artist recommendations interval is switched off. `ARTIST_TOP_GEN_SCHED` alone now controls the top-tracks job: with `ARTIST_PLAYLIST_ENABLED=1` and `ARTIST_GEN_SCHED=0` (reasonable, since Spotify disabled the recommendations job in December 2024) the job was registered at boot and then silently removed after its first run, so the '- Top Tracks' playlists stopped being updated.
+- The disabled artist recommendations job now reads and reschedules `artist_recommendations` playlists instead of `artist_top_tracks` ones, so re-enabling it later cannot repoint a top-tracks playlist.
+
+### Upgrade notes
+
+- No configuration change is required. If you had set `ARTIST_GEN_SCHED=0` while expecting it to leave the top-tracks job running, the top-tracks playlists resume on the next `ARTIST_TOP_GEN_SCHED` interval after the container restarts on this version.
+
 ## [0.4.2] - 2026-12-02
 
 ### Changed
@@ -275,6 +286,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.3]: https://github.com/blastbeng/spotisub/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/blastbeng/spotisub/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/blastbeng/spotisub/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/blastbeng/spotisub/compare/v0.3.14...v0.4.0
