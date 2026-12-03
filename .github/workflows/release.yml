@@ -181,12 +181,12 @@ jobs:
           echo "releasing ${next} (previous release v${prev_release}, database.py VERSION ${prev})" \
             >> "${GITHUB_STEP_SUMMARY}"
 
-      # The app targets Python 3.10 (see the Dockerfile) and pins libraries that
-      # do not import on a newer interpreter, so the gates run on 3.10 too.
-      - name: Set up Python 3.10
+      # The app targets Python 3.12 (see the Dockerfile), so the gates run on the
+      # same interpreter the image ships.
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.12'
           cache: pip
 
       - name: Install lint and test tooling

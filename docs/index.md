@@ -113,7 +113,7 @@ folder next to the container.
 | A Subsonic-compatible server with your music in it | That is where the playlists are written |
 | A **Spotify Premium** account | The playlists come from there, and Spotify requires Premium for Web API access since February 2026 |
 | A Spotify *app* (Client ID + Secret) | Spotify requires it for any third-party client |
-| Docker, or Python 3.10+ if you run from source | The way Spotisub is packaged |
+| Docker, or Python 3.12 if you run from source | The way Spotisub is packaged |
 
 !!! warning "Spotify Premium is required"
 

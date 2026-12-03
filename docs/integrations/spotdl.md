@@ -81,12 +81,11 @@ Until step 4 the track still shows as missing. That is expected.
 
 !!! note "Python version"
 
-    The official image runs Python 3.10. Recent yt-dlp releases (used by spotdl) have
-    started warning about, and in some versions refusing, 3.10. If the log shows a
-    `Deprecated Feature: Support for Python version 3.10` error, spotdl cannot run in that
-    image — pin an older `spotdl`/`yt-dlp`, or run Spotisub from source on a newer Python.
-    The rest of Spotisub is unaffected: the spotdl client is only loaded when a download
-    is attempted.
+    The official image runs Python 3.12, so the yt-dlp versions shipped by spotdl no
+    longer refuse to run because of an old interpreter. If a future yt-dlp drops 3.12,
+    the fix is a dependency bump, not a Spotisub release of its own. The rest of
+    Spotisub is unaffected: the spotdl client is only loaded when a download is
+    attempted.
 
 ## Disabling again
 

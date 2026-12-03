@@ -1,4 +1,4 @@
-FROM python:3.10-slim-bookworm
+FROM python:3.12-slim-bookworm
 
 # Install dependencies and gosu
 # libffi-dev: cffi has no arm/v7 wheel and compiles against ffi.h there.

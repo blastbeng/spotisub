@@ -84,7 +84,7 @@ Back up `cache/` and `.env`. That is the whole state —
 
 ## Can I run it without Docker?
 
-Yes, with Python 3.10 and a virtualenv: [Run without Docker](../getting-started/no-docker.md).
+Yes, with Python 3.12 and a virtualenv: [Run without Docker](../getting-started/no-docker.md).
 
 ## Which ports does it need?
 
