@@ -8,6 +8,19 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.4] - 2026-12-03
+
+### Changed
+
+- The container image now runs on **Python 3.12** (`python:3.12-slim-bookworm`) instead of Python 3.10. Python 3.10 is past its end of life and no longer receives security fixes.
+- Every pinned dependency is unchanged and resolves and imports on 3.12; the application boots, serves the dashboard and passes its test suite there.
+- The lint gate, the release preflight and the `pytest` suite run on Python 3.12, the same interpreter the image ships.
+
+### Upgrade notes
+
+- Pull the new image and restart; no configuration change is required.
+- Custom images or sidecars built around Python 3.10 must move to Python 3.12.
+
 ## [0.4.3] - 2026-12-02
 
 ### Fixed
@@ -286,6 +299,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.4]: https://github.com/blastbeng/spotisub/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/blastbeng/spotisub/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/blastbeng/spotisub/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/blastbeng/spotisub/compare/v0.4.0...v0.4.1

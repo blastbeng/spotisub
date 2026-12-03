@@ -7,7 +7,7 @@ server — and keep them in sync automatically.**
 [![GitHub release](https://img.shields.io/github/v/release/blastbeng/spotisub?display_name=tag&sort=semver)](https://github.com/blastbeng/spotisub/releases)
 [![Docker pulls](https://img.shields.io/docker/pulls/blastbeng/spotisub)](https://hub.docker.com/r/blastbeng/spotisub)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
-[![Python 3.10](https://img.shields.io/badge/python-3.10-blue.svg)](https://www.python.org/)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
 > ## 📖 Documentation: <https://blastbeng.github.io/spotisub/>
 >
@@ -48,7 +48,7 @@ Nothing on Spotify is ever modified: the requested scopes are read-only
 | A Spotify **app** (Client ID + Secret) | Every third-party client needs one. Creating it takes a minute and costs nothing: [Create a Spotify app](https://blastbeng.github.io/spotisub/getting-started/spotify-app/). |
 | A Subsonic-API server with your music in it | Navidrome, Airsonic, Gonic, … — that is where the playlists are written. |
 | `musicBrainzId` tags on your files *(optional)* | Enables exact MBID matching. Without them, only the text comparison can match. |
-| Docker *(recommended)*, or Python 3.10 from source | How Spotisub is packaged. |
+| Docker *(recommended)*, or Python 3.12 from source | How Spotisub is packaged. |
 | Outbound HTTPS to Spotify and MusicBrainz | `accounts.spotify.com`, `api.spotify.com`, `musicbrainz.org`. |
 
 ## Quick start (Docker)

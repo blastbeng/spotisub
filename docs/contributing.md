@@ -33,7 +33,7 @@ python3 -m pylint spotisub main.py config.py init.py --disable=import-error --fa
 python3 -m pytest -q
 ```
 
-CI runs the same three on Python 3.10, plus a multi-architecture image build on `dev`.
+CI runs the same three on Python 3.12, the same interpreter as the image, plus a multi-architecture image build on `dev`.
 A pull request that fails them will not be merged.
 
 ## Conventions
@@ -48,7 +48,7 @@ targeting `dev`.
 **Python** — match the existing style: module and function docstrings (pylint requires
 them), `snake_case`, lazy `%s` logging arguments prefixed with the thread id, SQLAlchemy
 **Core** (`dbms.<table>`) rather than the ORM for anything except `User`. Target the
-syntax the 3.10 image supports.
+syntax the 3.12 image supports.
 
 **Logging** — inside jobs and threads, always prefix with the thread ident:
 

@@ -20,7 +20,7 @@ you can skip unless you need them.
 | [Installer script](install-script.md) | You want the fewest keystrokes on a Linux box |
 | [Manual Docker](manual-docker.md) | You want to read and edit the compose file yourself |
 | [Build from source](from-source.md) | You want a local image from a branch with unreleased fixes |
-| [Run without Docker](no-docker.md) | You have Python 3.10+ and do not want containers |
+| [Run without Docker](no-docker.md) | You have Python 3.12 and do not want containers |
 
 ## What you should have before starting
 

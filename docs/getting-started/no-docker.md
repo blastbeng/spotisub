@@ -5,9 +5,10 @@ people who prefer a virtualenv or a systemd unit.
 
 !!! note "Python version"
 
-    The official image uses **Python 3.10**. The pinned dependencies
-    (`sqlalchemy==2.0.7`, `werkzeug==2.2.2`, `Flask~=2.2.2`, `eventlet==0.37`) are known
-    to work there. Python 3.12+ is not tested and may fail to import.
+    The official image uses **Python 3.12**, and the test suite and lint gate run on
+    that same interpreter. The pinned dependencies (`sqlalchemy==2.0.7`,
+    `werkzeug==2.2.2`, `Flask~=2.2.2`, `eventlet==0.37`) are verified there. Earlier
+    interpreters (3.10, 3.11) may work but are no longer tested.
 
 ## 1. Get the code
 
