@@ -23,7 +23,7 @@ from sqlalchemy import or_
 from sqlalchemy import distinct
 from sqlalchemy import collate
 
-VERSION = "0.4.7"
+VERSION = "0.4.8"
 VERSIONS = ["0.3.0-alpha-01",
             "0.3.1",
             "0.3.3",
@@ -44,7 +44,8 @@ VERSIONS = ["0.3.0-alpha-01",
             "0.4.4",
             "0.4.5",
             "0.4.6",
-            "0.4.7"]
+            "0.4.7",
+            "0.4.8"]
 
 SQLITE = 'sqlite'
 USER = 'user'
@@ -1353,10 +1354,9 @@ def limit_and_order_stmt(stmt, page=None, limit=None, order=None, asc=None):
     return stmt
 
 
-def select_songs_by_artist_uuid(
-        conn, artist_uuid: int, page=None, limit=None, order=None, asc=None):
-    """select spotify song artist relation by artist uuid"""
-    stmt = select(
+def _songs_by_artist_uuid_stmt(artist_uuid: int):
+    """build the join used both by the artist page and by its row count"""
+    return select(
         dbms.spotify_song_artist_relation.c.song_relation_uuid,
         dbms.spotify_song.c.uuid,
         dbms.spotify_song.c.spotify_uri,
@@ -1392,6 +1392,12 @@ def select_songs_by_artist_uuid(
                                     dbms.playlist_info.c.uuid == dbms.subsonic_spotify_relation.c.playlist_info_uuid).where(
         dbms.spotify_song_artist_relation.c.artist_relation_uuid == artist_uuid)
 
+
+def select_songs_by_artist_uuid(
+        conn, artist_uuid: int, page=None, limit=None, order=None, asc=None):
+    """select spotify song artist relation by artist uuid"""
+    stmt = _songs_by_artist_uuid_stmt(artist_uuid)
+
     stmt = limit_and_order_stmt(
         stmt,
         page=page,
@@ -1413,21 +1419,7 @@ def select_songs_by_artist_uuid(
 
 def select_count_songs_by_artist_uuid(conn, artist_uuid):
     """select spotify song artist relation by artist uuid"""
-    stmt = select(
-        dbms.spotify_song_artist_relation.c.song_relation_uuid.label("song_uuid_count")).join(
-        dbms.subsonic_spotify_relation,
-        dbms.subsonic_spotify_relation.c.spotify_song_uuid == dbms.spotify_song.c.uuid).join(
-            dbms.spotify_album,
-            dbms.spotify_song.c.album_uuid == dbms.spotify_album.c.uuid).join(
-                dbms.spotify_artist,
-                dbms.spotify_artist.c.uuid == dbms.spotify_song_artist_relation.c.artist_relation_uuid).join(
-                    dbms.spotify_song_artist_relation,
-                    dbms.spotify_song.c.uuid == dbms.spotify_song_artist_relation.c.song_relation_uuid).join(
-                        dbms.playlist_info,
-                        dbms.playlist_info.c.uuid == dbms.subsonic_spotify_relation.c.playlist_info_uuid).where(
-        dbms.spotify_song_artist_relation.c.artist_relation_uuid == artist_uuid)
-
-    stmt = stmt.group_by(
+    stmt = _songs_by_artist_uuid_stmt(artist_uuid).group_by(
         dbms.subsonic_spotify_relation.c.spotify_song_uuid,
         dbms.playlist_info.c.subsonic_playlist_name)
 
