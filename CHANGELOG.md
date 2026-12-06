@@ -8,6 +8,16 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.5] - 2026-12-06
+
+### Fixed
+- The REST API no longer answers `200` for work that cannot start: the two retired recommendation endpoints answer `410 Gone`, and the artist top-tracks / import endpoints answer `409` with the missing prerequisite when their scheduler job is not registered.
+- The artist top-tracks endpoint answers `206` for an empty library instead of starting a job that fails; the guard compared `len()` to `None` and never fired.
+- A scheduler job that disappears between the check and the worker thread is logged instead of raising an unhandled `JobLookupError`.
+
+### Changed
+- API reference (`docs/api/endpoints.md`): document the `409`/`410` responses and the current `500` error behaviour.
+
 ## [0.4.4] - 2026-12-03
 
 ### Changed
@@ -299,6 +309,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.5]: https://github.com/blastbeng/spotisub/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/blastbeng/spotisub/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/blastbeng/spotisub/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/blastbeng/spotisub/compare/v0.4.1...v0.4.2

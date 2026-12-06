@@ -31,6 +31,7 @@ from flask_login import logout_user
 from flask_login import login_required
 from flask_socketio import SocketIO, emit, join_room, leave_room, close_room, rooms, disconnect
 from pygtail import Pygtail
+from apscheduler.jobstores.base import JobLookupError
 from spotipy.exceptions import SpotifyException
 from spotisub import spotisub
 from spotisub import configuration_db
@@ -161,6 +162,36 @@ def get_json_message(message, is_ok):
         "message": message,
     }
     return json.dumps(data)
+
+
+def is_job_scheduled(job_id):
+    """Whether the scheduler currently has this job registered."""
+    return scheduler.get_job(job_id) is not None
+
+
+def job_not_scheduled_response(job_id, remedy):
+    """JSON 409 telling the caller why a scheduler job cannot be started."""
+    return get_response_json(
+        get_json_message(
+            "The '" + job_id + "' job is not scheduled. " + remedy, False),
+        409)
+
+
+def run_job_in_background(job_id):
+    """Run a registered scheduler job in a worker thread.
+
+    The job can disappear between the registration check and this call (its
+    playlist was deleted, the environment switch was turned off), so the
+    lookup error is logged instead of escaping the thread unhandled.
+    """
+    def run():
+        try:
+            scheduler.run_job(job_id)
+        except JobLookupError:
+            logging.warning(
+                '(%s) Scheduled job %s is no longer registered, skipping',
+                str(threading.current_thread().ident), job_id)
+    threading.Thread(target=run).start()
 
 
 @spotisub.route('/')
@@ -665,29 +696,19 @@ def logout():
 nsgenerate = api.namespace('generate', 'Generate APIs')
 
 
+RECOMMENDATIONS_GONE_MESSAGE = (
+    "Spotify removed the recommendations API in December 2024, so this "
+    "endpoint is retired and no playlist is generated.")
+
+
 @nsgenerate.route('/artist_recommendations')
 class ArtistRecommendationsClass(Resource):
     """Artist reccomendations class"""
 
     def get(self):
-        """Artist reccomendations endpoint"""
-        spotipy_helper.get_secrets()
-        subsonic_helper.check_pysonic_connection()
-        artist_names = subsonic_helper.get_artists_array_names()
-        if len(artist_names) is None:
-            return get_response_json(
-                get_json_message(
-                    "No artists found in your library",
-                    True),
-                206)
-        threading.Thread(
-            target=lambda: scheduler
-            .run_job(constants.JOB_AR_ID)).start()
+        """Artist reccomendations endpoint (retired upstream)"""
         return get_response_json(
-            get_json_message(
-                "Generating a random artist recommendations playlist",
-                True),
-            200)
+            get_json_message(RECOMMENDATIONS_GONE_MESSAGE, False), 410)
 
 
 @nsgenerate.route('/artist_top_tracks')
@@ -699,16 +720,18 @@ class ArtistTopTracksClass(Resource):
         spotipy_helper.get_secrets()
         subsonic_helper.check_pysonic_connection()
         artist_names = subsonic_helper.get_artists_array_names()
-        if len(artist_names) is None:
+        if len(artist_names) == 0:
             return get_response_json(
                 get_json_message(
                     "No artists found in your library",
                     True),
                 206)
-
-        threading.Thread(
-            target=lambda: scheduler
-            .run_job(constants.JOB_ATT_ID)).start()
+        if not is_job_scheduled(constants.JOB_ATT_ID):
+            return job_not_scheduled_response(
+                constants.JOB_ATT_ID,
+                "Set ARTIST_PLAYLIST_ENABLED=1 and let a library scan "
+                "finish so an artist top-tracks playlist exists.")
+        run_job_in_background(constants.JOB_ATT_ID)
         return get_response_json(
             get_json_message(
                 "Generating a random artist top tracks playlist",
@@ -721,17 +744,9 @@ class RecommendationsClass(Resource):
     """Recommendations class"""
 
     def get(self):
-        """Recommendations endpoint"""
-        spotipy_helper.get_secrets()
-        subsonic_helper.check_pysonic_connection()
-        threading.Thread(
-            target=lambda: scheduler
-            .run_job(constants.JOB_MR_ID)).start()
+        """Recommendations endpoint (retired upstream)"""
         return get_response_json(
-            get_json_message(
-                "Generating a reccommendation playlist",
-                True),
-            200)
+            get_json_message(RECOMMENDATIONS_GONE_MESSAGE, False), 410)
 
 
 nsimport = api.namespace('import', 'Generate APIs')
@@ -746,9 +761,12 @@ class UserPlaylistsClass(Resource):
         spotipy_helper.get_secrets()
         subsonic_helper.check_pysonic_connection()
         count = generator.count_user_playlists(0)
-        threading.Thread(
-            target=lambda: scheduler
-            .run_job(constants.JOB_UP_ID)).start()
+        if not is_job_scheduled(constants.JOB_UP_ID):
+            return job_not_scheduled_response(
+                constants.JOB_UP_ID,
+                "Let a library scan finish so Spotisub has a Spotify "
+                "playlist to import.")
+        run_job_in_background(constants.JOB_UP_ID)
         return get_response_json(get_json_message(
             "Importing a random playlist", True), 200)
 
@@ -761,9 +779,12 @@ class SavedTracksClass(Resource):
         """Saved tracks endpoint"""
         spotipy_helper.get_secrets()
         subsonic_helper.check_pysonic_connection()
-        threading.Thread(
-            target=lambda: scheduler
-            .run_job(constants.JOB_ST_ID)).start()
+        if not is_job_scheduled(constants.JOB_ST_ID):
+            return job_not_scheduled_response(
+                constants.JOB_ST_ID,
+                "Let a library scan finish so the Saved Tracks playlist "
+                "exists.")
+        run_job_in_background(constants.JOB_ST_ID)
         return get_response_json(get_json_message(
             "Importing your saved tracks", True), 200)
 
