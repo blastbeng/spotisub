@@ -8,6 +8,11 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.10] - 2026-12-06
+
+### Changed
+- The release workflow now runs the version guard on the `chore(release)` commit before pushing it. Commits pushed by `GITHUB_TOKEN` do not start the push-based workflows, so the release commit was previously the only `dev` commit without a `Pylint`, `ci` or version-guard run.
+
 ## [0.4.9] - 2026-12-06
 
 ### Fixed
@@ -337,6 +342,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.10]: https://github.com/blastbeng/spotisub/compare/v0.4.9...v0.4.10
 [0.4.9]: https://github.com/blastbeng/spotisub/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/blastbeng/spotisub/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/blastbeng/spotisub/compare/v0.4.6...v0.4.7
