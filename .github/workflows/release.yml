@@ -120,8 +120,13 @@ jobs:
             if [ "$(git log -1 --format=%s origin/latest)" != "Merge dev into latest for v${next}" ]; then
               echo "::error::origin/latest is not the ${next} merge"; exit 1
             fi
-            if ! git merge-base --is-ancestor origin/dev origin/latest; then
-              echo "::error::origin/latest does not contain origin/dev"; exit 1
+            # dev may already carry commits made after the release commit
+            # (this very fix, for instance); what must be in latest is the
+            # release commit itself.
+            release_sha=$(git rev-list -n 1 --grep="^chore(release): v${next}" origin/dev)
+            if [ -z "${release_sha}" ] || \
+               ! git merge-base --is-ancestor "${release_sha}" origin/latest; then
+              echo "::error::origin/latest does not contain the ${next} release commit"; exit 1
             fi
             tag="v${next}"
             if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
