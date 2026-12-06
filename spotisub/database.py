@@ -23,7 +23,7 @@ from sqlalchemy import or_
 from sqlalchemy import distinct
 from sqlalchemy import collate
 
-VERSION = "0.4.10"
+VERSION = "0.4.11"
 VERSIONS = ["0.3.0-alpha-01",
             "0.3.1",
             "0.3.3",
@@ -47,7 +47,8 @@ VERSIONS = ["0.3.0-alpha-01",
             "0.4.7",
             "0.4.8",
             "0.4.9",
-            "0.4.10"]
+            "0.4.10",
+            "0.4.11"]
 
 SQLITE = 'sqlite'
 USER = 'user'

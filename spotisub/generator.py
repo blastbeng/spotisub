@@ -607,17 +607,6 @@ def get_user_playlist_by_name(playlist_name, offset=0):
     return name_found
 
 
-def count_user_playlists(count, offset=0):
-    """count user playlists"""
-    sp = spotipy_helper.get_spotipy_client()
-    playlist_result = sp.current_user_playlists(limit=50, offset=offset)
-    count = count + len(playlist_result['items'])
-
-    if len(playlist_result['items']) != 0:
-        count = count_user_playlists(count, offset=offset + 50)
-    return count
-
-
 def get_user_playlists_array(array, offset=0):
     """get list of user playlists"""
     sp = spotipy_helper.get_spotipy_client()

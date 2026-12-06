@@ -59,8 +59,6 @@ def offline_fixture(monkeypatch):
     monkeypatch.setattr(routes.spotipy_helper, "get_secrets", lambda: None)
     monkeypatch.setattr(
         routes.subsonic_helper, "check_pysonic_connection", lambda: None)
-    monkeypatch.setattr(
-        routes.generator, "count_user_playlists", lambda offset: 0)
 
 
 def _use_scheduler(monkeypatch, scheduler):
@@ -178,6 +176,31 @@ def test_import_endpoints_start_a_scheduled_job(
     assert response.status_code == 200
     assert _payload(response)["status"] == "ok"
     assert _wait_for(lambda: job_id in scheduler.ran)
+
+
+def test_user_playlist_import_does_not_list_the_spotify_library(monkeypatch):
+    """Starting the import must not paginate every user playlist first.
+
+    The handler used to call count_user_playlists(0) and discard the result:
+    one Spotify request per 50 playlists before the background job even started.
+    """
+    class _Spotipy:
+        """Explodes if the handler talks to the playlist endpoints."""
+
+        def current_user_playlists(self, **kwargs):
+            """The import endpoint must not list playlists itself."""
+            raise AssertionError('unexpected current_user_playlists call')
+
+    monkeypatch.setattr(
+        routes.generator.spotipy_helper, 'get_spotipy_client',
+        lambda: _Spotipy())
+    scheduler = _use_scheduler(
+        monkeypatch, FakeScheduler([constants.JOB_UP_ID]))
+
+    response = routes.UserPlaylistsClass().get()
+
+    assert response.status_code == 200
+    assert _wait_for(lambda: constants.JOB_UP_ID in scheduler.ran)
 
 
 def test_a_job_removed_before_it_runs_is_logged_not_raised(
