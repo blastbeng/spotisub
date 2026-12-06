@@ -20,7 +20,7 @@ class ComparisonHelper:
 @login.user_loader
 def load_user(id):
     """Load user by their ID"""
-    return User.query.get(int(id))
+    return configuration_db.session.get(User, int(id))
 
 
 class User(configuration_db.Model, UserMixin):
