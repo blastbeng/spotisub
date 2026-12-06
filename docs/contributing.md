@@ -105,3 +105,11 @@ history, prepends the `CHANGELOG.md` section, commits `chore(release): vX.Y.Z`, 
 `dev` into `latest`, tags, builds all three architectures, verifies the image digests and
 the version inside the image, creates the GitHub Release, and finally republishes this
 documentation site from the release commit so that the new changelog section is live.
+
+If a run breaks after `dev` and `latest` were pushed but before the tag or the image
+exists — the git service rejecting the tag push, for instance — do **not** dispatch a
+new patch release: `VERSION` and `CHANGELOG.md` are already bumped, so a fresh run would
+skip that version. Dispatch the same workflow with `resume` enabled and the exact
+`version`; it verifies the partial state (release commit on `dev`, its merge on `latest`,
+no tag, no GitHub Release, no Docker image), creates and pushes the missing tag on the
+`latest` head, and continues with the normal build, verify and publish jobs.
