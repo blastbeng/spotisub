@@ -131,7 +131,7 @@ def get_spotify_object_from_cache(sp, spotify_uri, force=False):
         return spotify_cache[spotify_uri]
     elif force:
         load_spotify_object_to_cache(sp, spotify_uri)
-        return spotify_cache[spotify_uri]
+        return spotify_cache.get(spotify_uri)
     else:
         cache_executor.submit(load_spotify_object_to_cache, sp, spotify_uri)
     return None
@@ -997,6 +997,8 @@ def load_artist(uuid, spotipy_helper, page=None,
                 limit=None, order=None, asc=None):
     artist_db, songs, count = database.get_artist_and_songs(
         uuid, page=page, limit=limit, order=order, asc=asc)
+    if artist_db is None:
+        return None, [], 0
     sp = None
 
     spotify_artist = get_spotify_object_from_cache(
@@ -1026,6 +1028,8 @@ def load_album(uuid, spotipy_helper, page=None,
                limit=None, order=None, asc=None):
     album_db, songs, count = database.get_album_and_songs(
         uuid, page=page, limit=limit, order=order, asc=asc)
+    if album_db is None:
+        return None, [], 0
     sp = None
 
     spotify_album = get_spotify_object_from_cache(
@@ -1053,6 +1057,8 @@ def load_song(uuid, spotipy_helper, page=None,
               limit=None, order=None, asc=None):
     song_db, songs, count = database.get_song_and_playlists(
         uuid, page=page, limit=limit, order=order, asc=asc)
+    if song_db is None:
+        return None, [], 0
     sp = None
 
     spotify_song = get_spotify_object_from_cache(
@@ -1131,7 +1137,7 @@ def set_ignore(type, uuid, value):
 def download_song(spotipy_helper, uri):
     sp = spotipy_helper.get_spotipy_client()
     track = get_spotify_object_from_cache(sp, uri, force=True)
-    if "external_urls" in track and track["external_urls"] is not None and "spotify" in track[
+    if track is not None and "external_urls" in track and track["external_urls"] is not None and "spotify" in track[
             "external_urls"] and track["external_urls"]["spotify"] is not None:
         spotdl_executor.submit(
             download_track,

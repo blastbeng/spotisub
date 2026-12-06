@@ -15,6 +15,7 @@ from requests import ConnectionError
 from requests import ReadTimeout
 from urllib3.exceptions import MaxRetryError
 from werkzeug.exceptions import HTTPException
+from flask import abort
 from flask import Blueprint
 from flask import Response
 from flask import request
@@ -401,6 +402,8 @@ def song(uuid=None, page=1, limit=25, order='spotify_song.title', asc=1):
     spotipy_helper.get_secrets()
     song1, songs, song_count = subsonic_helper.load_song(
         uuid, spotipy_helper, page=page - 1, limit=limit, order=order, asc=(asc == 1))
+    if song1 is None:
+        abort(404)
     total_pages = math.ceil(song_count / limit)
     pagination_array, prev_page, next_page = utils.get_pagination(
         page, total_pages)
@@ -441,6 +444,8 @@ def album(uuid=None, page=1, limit=25, order='spotify_song.title', asc=1):
     spotipy_helper.get_secrets()
     album1, songs, song_count = subsonic_helper.load_album(
         uuid, spotipy_helper, page=page - 1, limit=limit, order=order, asc=(asc == 1))
+    if album1 is None:
+        abort(404)
     total_pages = math.ceil(song_count / limit)
     pagination_array, prev_page, next_page = utils.get_pagination(
         page, total_pages)
@@ -479,6 +484,8 @@ def artist(uuid=None, page=1, limit=25, order='spotify_song.title', asc=1):
     spotipy_helper.get_secrets()
     artist1, songs, song_count = subsonic_helper.load_artist(
         uuid, spotipy_helper, page=page - 1, limit=limit, order=order, asc=(asc == 1))
+    if artist1 is None:
+        abort(404)
     total_pages = math.ceil(song_count / limit)
     pagination_array, prev_page, next_page = utils.get_pagination(
         page, total_pages)
