@@ -15,22 +15,27 @@ Base path: `/api/v1`. Interactive documentation with request/response schemas:
 Both start the corresponding scheduler job in a background thread and return immediately.
 "Random" is literal: the job imports one playlist, the same one the scheduler would pick.
 
+Both jobs only exist after a library scan has created the matching playlist, so a
+`409` with `{"status":"ko","message":"The '…' job is not scheduled. …"}` means the scan
+has not finished yet. Nothing was started in that case.
+
 ## Generate
 
 | Method | Path | Parameters | Response |
 |---|---|---|---|
 | `GET` | `/generate/artist_top_tracks` | none | `{"status":"ok","message":"Generating a random artist top tracks playlist"}` |
-| `GET` | `/generate/artist_recommendations` | none | *deprecated job, see below* |
-| `GET` | `/generate/recommendations` | none | *deprecated job, see below* |
+| `GET` | `/generate/artist_recommendations` | none | `410` `{"status":"ko","message":"…"}` |
+| `GET` | `/generate/recommendations` | none | `410` `{"status":"ko","message":"…"}` |
 
 `artist_top_tracks` requires at least one artist playlist to exist, i.e.
-`ARTIST_PLAYLIST_ENABLED=1` and a completed `scan_library`.
+`ARTIST_PLAYLIST_ENABLED=1` and a completed `scan_library`. Otherwise it answers `409`
+and starts nothing.
 
 !!! warning "Recommendations are gone upstream"
 
     Spotify removed `/v1/recommendations` in December 2024. The two recommendation
-    endpoints are still declared but their jobs are not registered, so they cannot do
-    anything useful. Do not build automation on them.
+    endpoints are kept as explicit tombstones: they answer `410 Gone` with the reason,
+    and never start a job. Do not build automation on them.
 
 ## Utils
 
@@ -43,18 +48,16 @@ Spotify or Subsonic connectivity — use **Check Subsonic** in the UI for that.
 
 ## Errors
 
+Every API error answers JSON `{"status":"ko","message":"…"}` with a real HTTP status:
+
 - `200` — accepted, job started.
 - `206` — "no artists found in your library" for the artist endpoints (the request was
   valid but there is nothing to do).
-
-!!! warning "Known limitation: failures are not reported as HTTP errors"
-
-    When an endpoint raises (Spotify unreachable, Subsonic credentials wrong, ...), the
-    global handler renders the **HTML** error page with status `200` and the exception
-    repr in the body. `curl -f` therefore does **not** fail. Check the body
-    (`grep '"status"'` / look for HTML) instead of relying on the status code, and read
-    **System → Logs** for the traceback. This is tracked upstream and will change; the
-    documented behaviour above is what the current release does.
+- `409` — the scheduler job this endpoint starts is not registered (run a library scan,
+  or set `ARTIST_PLAYLIST_ENABLED=1` for artist top tracks). Nothing was started.
+- `410` — the endpoint is retired upstream (the recommendation endpoints).
+- `500` — an unhandled error. The traceback goes to **System → Logs**; the response does
+  not contain it.
 
 ## curl recipes
 
