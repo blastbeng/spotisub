@@ -528,9 +528,13 @@ def logs():
     """Logs Endpoint"""
     title = 'Logs'
     array_lines = []
-    with open(os.path.abspath(os.curdir) + '/cache/spotisub.log', 'rt', buffering=1) as file:
-        for line in file:
-            array_lines.append(line.strip())
+    log_path = os.path.join(constants.CACHE_DIR, 'spotisub.log')
+    try:
+        with open(log_path, 'rt', buffering=1) as file:
+            for line in file:
+                array_lines.append(line.strip())
+    except FileNotFoundError:
+        logging.warning('Log file %s does not exist yet', log_path)
     return render_template('logs.html',
                            title=title,
                            lines=array_lines)
@@ -611,7 +615,13 @@ def poll_tasks():
 
 def poll_log():
     with spotisub.test_request_context('/'):
-        with open(os.path.abspath(os.curdir) + '/cache/spotisub.log', 'rt') as file:
+        log_path = os.path.join(constants.CACHE_DIR, 'spotisub.log')
+        try:
+            file = open(log_path, 'rt')
+        except FileNotFoundError:
+            logging.warning('Log file %s does not exist yet', log_path)
+            return
+        with file:
             seek = 0
             sleep_t = None
 
@@ -815,10 +825,7 @@ def authenticate_spotify():
         
         # Create OAuth manager for authentication
         scope = "user-top-read,user-library-read,user-read-recently-played,playlist-read-private"
-        cache_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            "cache/spotipy_cache"
-        )
+        cache_path = os.path.join(constants.CACHE_DIR, "spotipy_cache")
         
         creds = SpotifyOAuth(
             scope=scope,

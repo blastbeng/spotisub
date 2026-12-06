@@ -24,12 +24,12 @@ class FlushingHandler(RotatingFileHandler):
             self.handleError(record)
 
 
+os.makedirs(constants.CACHE_DIR, exist_ok=True)
+
 logging.basicConfig(
     handlers=[
         FlushingHandler(
-            os.path.abspath(
-                os.curdir) +
-            "/cache/spotisub.log",
+            os.path.join(constants.CACHE_DIR, "spotisub.log"),
             maxBytes=1048576,
             backupCount=5),
         logging.StreamHandler()],
