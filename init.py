@@ -15,15 +15,17 @@ client_secret = os.environ.get("SPOTIPY_CLIENT_SECRET")
 redirect_uri = os.environ.get("SPOTIPY_REDIRECT_URI")
 SCOPE = "user-top-read,user-library-read,user-read-recently-played,playlist-read-private"
 
+cache_dir = os.path.abspath(os.path.expanduser(
+    os.environ.get("CACHE_DIR") or join(dirname(__file__), "cache")))
+os.makedirs(cache_dir, exist_ok=True)
+
 creds = SpotifyOAuth(
     scope=SCOPE,
     client_id=client_id,
     client_secret=client_secret,
     redirect_uri=redirect_uri,
     open_browser=False,
-    cache_path=os.path.dirname(
-        os.path.abspath(__file__)) +
-    "/cache/spotipy_cache")
+    cache_path=join(cache_dir, "spotipy_cache"))
 
 sp = spotipy.Spotify(auth_manager=creds)
 

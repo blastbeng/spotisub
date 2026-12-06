@@ -164,7 +164,7 @@ Scheduler details: [Scheduler](https://blastbeng.github.io/spotisub/configuratio
 
 ## Data, cache and backups
 
-The only stateful directory is the one mounted at `/home/user/spotisub/cache`:
+The only stateful directory is the cache directory: `/home/user/spotisub/cache` inside the image, `./cache` by default outside Docker, or `$CACHE_DIR` when you set it:
 
 | File | Contents |
 |---|---|

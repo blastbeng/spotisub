@@ -72,7 +72,13 @@ JOB_ST_ID = 'saved_tracks'
 
 
 # Cache constants
-CACHE_DIR = os.path.join(os.path.abspath(os.curdir), 'cache')
+def get_cache_dir():
+    """Return the cache directory, honouring the CACHE_DIR environment variable."""
+    path = os.environ.get("CACHE_DIR") or os.path.join(os.curdir, 'cache')
+    return os.path.abspath(os.path.expanduser(path))
+
+
+CACHE_DIR = get_cache_dir()
 SPOTIFY_OBJECT_CACHE_FILENAME = 'spotify_object_cache.pkl'
 SUBSONIC_CACHE_FILENAME = 'subsonic_cache.pkl'
 

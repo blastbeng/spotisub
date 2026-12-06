@@ -38,7 +38,8 @@ def create_sp_client():
     """Creates the spotipy client"""
     secrets = get_secrets()
     scope = "user-top-read,user-library-read,user-read-recently-played,playlist-read-private"
-    cache_path = os.path.abspath(os.curdir) + '/cache/spotipy_cache'
+    cache_path = os.path.join(constants.CACHE_DIR, 'spotipy_cache')
+    os.makedirs(constants.CACHE_DIR, exist_ok=True)
     
     try:
         creds = SpotifyOAuth(

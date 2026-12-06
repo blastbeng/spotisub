@@ -6,12 +6,21 @@ from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
 basedir = os.path.abspath(os.path.dirname(__file__))
 
 
+def _cache_dir():
+    """Return the cache directory, honouring the CACHE_DIR environment variable."""
+    path = os.environ.get("CACHE_DIR") or os.path.join(basedir, "cache")
+    return os.path.abspath(os.path.expanduser(path))
+
+
+CACHE_DIR = _cache_dir()
+
+
 def _load_secret_key():
     """Return SECRET_KEY from env, or persist a generated one in cache/secret_key."""
     env_key = os.environ.get("SECRET_KEY", "")
     if env_key:
         return env_key
-    key_file = os.path.join(basedir, "cache", "secret_key")
+    key_file = os.path.join(CACHE_DIR, "secret_key")
     if os.path.exists(key_file):
         with open(key_file, "r") as f:
             return f.read().strip()
@@ -30,7 +39,7 @@ class Config(object):
 
     # Database configurations
     SQLALCHEMY_DATABASE_NAME = 'spotisub.db'
-    SQLALCHEMY_DATABASE_PATH = 'sqlite:///' + os.path.join(basedir, 'cache')
+    SQLALCHEMY_DATABASE_PATH = 'sqlite:///' + CACHE_DIR
     SQLALCHEMY_DATABASE_URI = os.path.join(
         SQLALCHEMY_DATABASE_PATH, SQLALCHEMY_DATABASE_NAME)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
