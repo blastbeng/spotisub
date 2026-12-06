@@ -8,6 +8,14 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.6] - 2026-12-06
+
+### Fixed
+- The Flask CLI/shell entry point works again. `main.py` imported the user model from `spotisub.models`, a module that disappeared when the model moved to `spotisub/classes.py`, so `flask --app main shell` -- the CLI path the source-install guide documents -- stopped with `ModuleNotFoundError`. A regression test now imports the entry point and checks the shell context it exposes.
+
+### Changed
+- A release whose tag push failed can be resumed instead of being re-run from scratch: the workflow detects the already-committed version bump and changelog section and finishes the remaining steps. This affects maintainers only; the published image and its tags are unchanged.
+
 ## [0.4.5] - 2026-12-06
 
 ### Fixed
@@ -309,6 +317,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.6]: https://github.com/blastbeng/spotisub/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/blastbeng/spotisub/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/blastbeng/spotisub/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/blastbeng/spotisub/compare/v0.4.2...v0.4.3
