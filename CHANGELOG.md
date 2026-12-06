@@ -8,6 +8,14 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.7] - 2026-12-06
+
+### Fixed
+- The manual **Download** button for missing tracks works. The `/download_song/<uri>/` endpoint declared its path parameter as `uri` while its view expected `uuid` and then used the undefined `uri`, so every request failed with a `TypeError`; the playlist view also rendered only a static download icon. A missing track now offers a real download action that queues that track in the spotdl queue and reports the outcome, as the spotdl documentation already described.
+
+### Changed
+- The download endpoint answers with clearer messages (`Queued a download for ...`, `No Spotify URL found for ...`) instead of the previous concatenated text.
+
 ## [0.4.6] - 2026-12-06
 
 ### Fixed
@@ -317,6 +325,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.7]: https://github.com/blastbeng/spotisub/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/blastbeng/spotisub/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/blastbeng/spotisub/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/blastbeng/spotisub/compare/v0.4.3...v0.4.4
