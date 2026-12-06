@@ -34,6 +34,10 @@ on:
         description: 'Prerelease: never moves the latest tag'
         type: boolean
         default: false
+      resume:
+        description: 'Finish a release whose tag push failed: VERSION and CHANGELOG are already committed and dev is merged into latest. Needs version=X.Y.Z.'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -50,6 +54,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prev_version: ${{ steps.version.outputs.prev_version }}
       dry_run: ${{ steps.version.outputs.dry_run }}
+      resume: ${{ steps.version.outputs.resume }}
     steps:
       - name: Checkout dev
         uses: actions/checkout@v4
@@ -89,10 +94,68 @@ jobs:
           REQUESTED: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
           PRERELEASE: ${{ inputs.prerelease }}
+          RESUME: ${{ inputs.resume }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           prev=$(grep -m1 -oP '^VERSION\s*=\s*"\K[^"]+' spotisub/database.py)
+
+          if [ "${RESUME}" = "true" ]; then
+            if [ "${DRY_RUN}" = "true" ]; then
+              echo "::error::resume and dry_run cannot be combined"; exit 1
+            fi
+            if [ -z "${REQUESTED}" ]; then
+              echo "::error::resume needs -f version=<the version to finish>"; exit 1
+            fi
+            next="${REQUESTED}"
+            if [ "${prev}" != "${next}" ]; then
+              echo "::error::resume ${next} but spotisub/database.py VERSION is ${prev}"; exit 1
+            fi
+            last_release=$(git log origin/dev --format='%s' --grep='^chore(release): v' -n 1)
+            if [ "${last_release}" != "chore(release): v${next}" ]; then
+              echo "::error::the last chore(release) commit on dev is '${last_release}', not v${next}"; exit 1
+            fi
+            git fetch origin --tags --force origin/latest
+            if [ "$(git log -1 --format=%s origin/latest)" != "Merge dev into latest for v${next}" ]; then
+              echo "::error::origin/latest is not the ${next} merge"; exit 1
+            fi
+            if ! git merge-base --is-ancestor origin/dev origin/latest; then
+              echo "::error::origin/latest does not contain origin/dev"; exit 1
+            fi
+            tag="v${next}"
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              echo "::error::tag ${tag} already exists locally"; exit 1
+            fi
+            if [ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
+              echo "::error::tag ${tag} already exists on the remote"; exit 1
+            fi
+            if [ "$(grep -cF "## [${next}]" CHANGELOG.md)" != "1" ]; then
+              echo "::error::CHANGELOG.md must have exactly one [${next}] section"; exit 1
+            fi
+            release_status=$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${tag}")
+            if [ "${release_status}" != "404" ]; then
+              echo "::error::a GitHub Release already exists for ${tag} (HTTP ${release_status})"; exit 1
+            fi
+            for docker_tag in "${next}" "${tag}"; do
+              hub_status=$(curl -s -o /dev/null -w '%{http_code}' \
+                "https://hub.docker.com/v2/repositories/blastbeng/spotisub/tags/${docker_tag}")
+              if [ "${hub_status}" != "404" ]; then
+                echo "::error::Docker Hub already has blastbeng/spotisub:${docker_tag} (HTTP ${hub_status})"
+                exit 1
+              fi
+            done
+            {
+              echo "version=${next}"
+              echo "prev_version=${prev}"
+              echo "dry_run=false"
+              echo "resume=true"
+            } >> "${GITHUB_OUTPUT}"
+            echo "resuming v${next}: branches are published, only the tag and the image are missing" \
+              >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
           next=$(python3 - "$prev" "${BUMP}" "${REQUESTED}" <<'PY'
           import re, sys
           prev, bump, requested = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -222,8 +285,8 @@ jobs:
     needs: preflight
     runs-on: ubuntu-latest
     outputs:
-      sha: ${{ steps.publish.outputs.sha || steps.dryrun.outputs.sha }}
-      tag_sha: ${{ steps.publish.outputs.tag_sha }}
+      sha: ${{ steps.publish.outputs.sha || steps.resume.outputs.sha || steps.dryrun.outputs.sha }}
+      tag_sha: ${{ steps.publish.outputs.tag_sha || steps.resume.outputs.tag_sha }}
     steps:
       - name: Checkout dev
         uses: actions/checkout@v4
@@ -233,6 +296,7 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Render the changelog section
+        if: needs.preflight.outputs.resume != 'true'
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
           PREV_VERSION: ${{ needs.preflight.outputs.prev_version }}
@@ -265,7 +329,7 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
 
       - name: Bump VERSION and VERSIONS
-        if: needs.preflight.outputs.dry_run != 'true'
+        if: needs.preflight.outputs.dry_run != 'true' && needs.preflight.outputs.resume != 'true'
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
@@ -295,7 +359,7 @@ jobs:
           git diff -- spotisub/database.py
 
       - name: Insert the changelog section
-        if: needs.preflight.outputs.dry_run != 'true'
+        if: needs.preflight.outputs.dry_run != 'true' && needs.preflight.outputs.resume != 'true'
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -317,7 +381,7 @@ jobs:
           git diff -- CHANGELOG.md
 
       - name: Add the compare link
-        if: needs.preflight.outputs.dry_run != 'true'
+        if: needs.preflight.outputs.dry_run != 'true' && needs.preflight.outputs.resume != 'true'
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
           PREV_VERSION: ${{ needs.preflight.outputs.prev_version }}
@@ -344,7 +408,7 @@ jobs:
 
       - name: Commit, merge and tag
         id: publish
-        if: needs.preflight.outputs.dry_run != 'true'
+        if: needs.preflight.outputs.dry_run != 'true' && needs.preflight.outputs.resume != 'true'
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
@@ -359,12 +423,38 @@ jobs:
           git merge --no-ff dev -m "Merge dev into latest for v${VERSION}"
           git push origin latest
           git tag -a "v${VERSION}" -m "v${VERSION}"
-          git push origin "v${VERSION}"
+          bash .github/scripts/push_tag.sh "v${VERSION}"
           {
             echo "sha=${sha}"
             echo "tag_sha=$(git rev-parse "v${VERSION}")"
           } >> "${GITHUB_OUTPUT}"
           echo "tagged v${VERSION} at $(git rev-parse --short HEAD)" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: 'Resume: tag the already merged release'
+        id: resume
+        if: needs.preflight.outputs.resume == 'true'
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B latest origin/latest
+          actual=$(grep -m1 -oP '^VERSION\s*=\s*"\K[^"]+' spotisub/database.py)
+          if [ "${actual}" != "${VERSION}" ]; then
+            echo "::error::origin/latest carries VERSION ${actual}, expected ${VERSION}"; exit 1
+          fi
+          if [ "$(git log -1 --format=%s)" != "Merge dev into latest for v${VERSION}" ]; then
+            echo "::error::origin/latest is not the ${VERSION} merge"; exit 1
+          fi
+          git tag -a "v${VERSION}" -m "v${VERSION}"
+          bash .github/scripts/push_tag.sh "v${VERSION}"
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "tag_sha=$(git rev-parse "v${VERSION}")"
+          } >> "${GITHUB_OUTPUT}"
+          echo "resumed v${VERSION}: tag pushed on the latest head $(git rev-parse --short HEAD)" \
+            >> "${GITHUB_STEP_SUMMARY}"
 
   build:
     needs:
