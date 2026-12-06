@@ -765,7 +765,6 @@ class UserPlaylistsClass(Resource):
         """User playlists endpoint"""
         spotipy_helper.get_secrets()
         subsonic_helper.check_pysonic_connection()
-        count = generator.count_user_playlists(0)
         if not is_job_scheduled(constants.JOB_UP_ID):
             return job_not_scheduled_response(
                 constants.JOB_UP_ID,
