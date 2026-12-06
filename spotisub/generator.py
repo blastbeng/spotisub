@@ -28,11 +28,46 @@ def prechecks():
     subsonic_helper.check_pysonic_connection()
 
 
+def get_artist_playlist_allowlist():
+    """Return the configured artist allow-list as lowercase names.
+
+    `ARTIST_PLAYLIST_ALLOWLIST` is a comma-separated list of artist names that
+    may get an automatically generated top-tracks playlist. An empty value
+    keeps the historical behaviour: every artist in the library is eligible.
+    """
+    raw = os.environ.get(
+        constants.ARTIST_PLAYLIST_ALLOWLIST,
+        constants.ARTIST_PLAYLIST_ALLOWLIST_DEFAULT_VALUE)
+    return {name.strip().lower() for name in raw.split(',') if name.strip()}
+
+
+def is_artist_playlist_allowed(artist_name, allowlist=None):
+    """Whether an artist may get an automatically generated top-tracks playlist."""
+    if allowlist is None:
+        allowlist = get_artist_playlist_allowlist()
+    if not allowlist:
+        return True
+    return (artist_name or '').strip().lower() in allowlist
+
+
+def filter_allowlisted_playlist_infos(playlist_infos):
+    """Keep only the top-tracks playlist rows whose artist is allow-listed."""
+    allowlist = get_artist_playlist_allowlist()
+    if not allowlist:
+        return list(playlist_infos)
+    return [
+        playlist_info for playlist_info in playlist_infos
+        if is_artist_playlist_allowed(playlist_info.import_arg, allowlist)]
+
+
 def scan_artists_top_tracks():
     """Scan Artists Top Tracks"""
     artist_names = subsonic_helper.get_artists_array_names()
+    allowlist = get_artist_playlist_allowlist()
     if len(artist_names) > 0:
         for name in artist_names:
+            if not is_artist_playlist_allowed(name, allowlist):
+                continue
             artist = get_artist(name)
             if artist is not None and "uri" in artist and artist["uri"] is not None:
                 playlist_name = name + " - Top Tracks"
@@ -109,8 +144,8 @@ def init_artists_top_tracks():
     """all artists top tracks"""
     if os.environ.get(constants.ARTIST_TOP_GEN_SCHED,
                       constants.ARTIST_TOP_GEN_SCHED_DEFAULT_VALUE) != "0":
-        playlist_infos = database.select_playlist_info_by_type(
-            constants.JOB_ATT_ID)
+        playlist_infos = filter_allowlisted_playlist_infos(
+            database.select_playlist_info_by_type(constants.JOB_ATT_ID))
         if len(playlist_infos) > 0:
             playlist_info = random.choice(playlist_infos)
             if playlist_info is not None and playlist_info.uuid is not None:
@@ -257,8 +292,8 @@ def artist_top_tracks(uuid):
     if len(artist_names) > 0 and os.environ.get(
             constants.ARTIST_TOP_GEN_SCHED,
             constants.ARTIST_TOP_GEN_SCHED_DEFAULT_VALUE) != "0":
-        playlist_infos = database.select_playlist_info_by_type(
-            constants.JOB_ATT_ID)
+        playlist_infos = filter_allowlisted_playlist_infos(
+            database.select_playlist_info_by_type(constants.JOB_ATT_ID))
         if len(playlist_infos) > 0:
             playlist_info_rnd = random.choice(playlist_infos)
             if playlist_info_rnd is not None and playlist_info_rnd.uuid is not None \
@@ -266,6 +301,9 @@ def artist_top_tracks(uuid):
                 scheduler.modify_job(
                     args=[playlist_info_rnd.uuid],
                     id=constants.JOB_ATT_ID)
+        else:
+            if scheduler.get_job(id=constants.JOB_ATT_ID) is not None:
+                scheduler.remove_job(id=constants.JOB_ATT_ID)
     else:
         if scheduler.get_job(id=constants.JOB_ATT_ID) is not None:
             scheduler.remove_job(id=constants.JOB_ATT_ID)
@@ -854,8 +892,8 @@ def import_all_artists_recommendations():
 
 
 def import_all_artists_top_tracks():
-    playlist_infos = database.select_playlist_info_by_type(
-        constants.JOB_ATT_ID)
+    playlist_infos = filter_allowlisted_playlist_infos(
+        database.select_playlist_info_by_type(constants.JOB_ATT_ID))
     if len(playlist_infos) > 0:
         for playlist_info in playlist_infos:
             artist_top_tracks(playlist_info.uuid)

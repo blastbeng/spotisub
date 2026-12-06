@@ -18,7 +18,7 @@ and no external scheduler: a single APScheduler instance lives in the gunicorn p
 | `remove_deleted_playlists` | 8 h | Drops rows for playlists deleted outside Spotisub |
 | `saved_tracks` | `SAVED_GEN_SCHED`, 2 h | Imports your **Liked Songs** |
 | `user_playlists` | `PLAYLIST_GEN_SCHED`, 3 h | Imports **one random** Spotify playlist |
-| `artist_top_tracks` | `ARTIST_TOP_GEN_SCHED`, 1 h | Imports **one random** artist's top tracks (only with `ARTIST_PLAYLIST_ENABLED=1`) |
+| `artist_top_tracks` | `ARTIST_TOP_GEN_SCHED`, 1 h | Imports **one random** artist's top tracks (only with `ARTIST_PLAYLIST_ENABLED=1`, and only for `ARTIST_PLAYLIST_ALLOWLIST` when it is set) |
 | `reimport_all` | manual | Rescan every playlist at once |
 
 `init_jobs` and `scan_library` also run **once at every container start**, which is why
