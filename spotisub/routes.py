@@ -257,22 +257,20 @@ def reimport(uuid=None):
 
 @spotisub.route('/download_song/<string:uri>/')
 @login_required
-def download_song(uuid=None):
-    """Reimport a playlist"""
+def download_song(uri=None):
+    """Download a Spotify song with spotdl"""
     spotipy_helper.get_secrets()
     status = subsonic_helper.download_song(spotipy_helper, uri)
     if status is False:
         return get_response_json(
             get_json_message(
-                "No download url found from Spotify" +
-                uri,
+                "No Spotify URL found for " + uri,
                 False),
             206)
     elif status is True:
         return get_response_json(
             get_json_message(
-                "Starting download process song with uri:" +
-                uri,
+                "Queued a download for " + uri,
                 True),
             200)
 
