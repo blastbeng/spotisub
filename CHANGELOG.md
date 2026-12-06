@@ -8,6 +8,11 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.5.0] - 2026-12-06
+
+### Added
+- `ARTIST_PLAYLIST_ALLOWLIST`: a comma-separated list of artist names. When set, only those artists get an automatically generated "Top Tracks" playlist instead of every artist in the library. It filters the initial scan, the scheduled refresh and **Reimport All**, and skips the other artists before their Spotify lookup, so a 3000-artist library no longer means 3000 playlists and 3000 searches. Names are matched case-insensitively; an empty value keeps the previous "all artists" behaviour, and existing playlists are never deleted (#74).
+
 ## [0.4.13] - 2026-12-06
 
 ### Fixed
@@ -360,6 +365,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.5.0]: https://github.com/blastbeng/spotisub/compare/v0.4.13...v0.5.0
 [0.4.13]: https://github.com/blastbeng/spotisub/compare/v0.4.12...v0.4.13
 [0.4.12]: https://github.com/blastbeng/spotisub/compare/v0.4.11...v0.4.12
 [0.4.11]: https://github.com/blastbeng/spotisub/compare/v0.4.10...v0.4.11
