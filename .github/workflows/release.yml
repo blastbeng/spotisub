@@ -445,6 +445,9 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The checked-out tree moves to origin/latest below, which does not
+          # contain this helper yet; keep a copy outside the worktree.
+          cp .github/scripts/push_tag.sh /tmp/push_tag.sh
           git fetch origin --tags --force \
             "+refs/heads/latest:refs/remotes/origin/latest"
           git checkout -B latest origin/latest
@@ -456,7 +459,7 @@ jobs:
             echo "::error::origin/latest is not the ${VERSION} merge"; exit 1
           fi
           git tag -a "v${VERSION}" -m "v${VERSION}"
-          bash .github/scripts/push_tag.sh "v${VERSION}"
+          bash /tmp/push_tag.sh "v${VERSION}"
           {
             echo "sha=$(git rev-parse HEAD)"
             echo "tag_sha=$(git rev-parse "v${VERSION}")"
