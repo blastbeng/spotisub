@@ -124,3 +124,25 @@ def test_recommendation_run_selects_recommendation_playlists(monkeypatch,
     generator.show_recommendations_for_artist_run(PlaylistInfo.uuid)
 
     assert requested == [constants.JOB_AR_ID]
+
+
+def test_reimport_all_artist_top_tracks_calls_the_job(monkeypatch):
+    """The Reimport All path must call the top-tracks job by its real name.
+
+    import_all_artists_top_tracks() called artist_top_tracks_run(), a name that
+    does not exist, so every Reimport All with ARTIST_PLAYLIST_ENABLED=1 raised
+    NameError and never reached the user-playlist import that follows it.
+    """
+    generator.database.create_playlist({
+        'name': 'Some Artist - Top Tracks',
+        'import_arg': 'Some Artist',
+        'spotify_uri': 'spotify:artist:abc',
+        'type': constants.JOB_ATT_ID,
+        'prefix': 'Spotisub - ',
+    })
+    captured = []
+    monkeypatch.setattr(generator, 'artist_top_tracks', captured.append)
+
+    generator.import_all_artists_top_tracks()
+
+    assert len(captured) == 1
