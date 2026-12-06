@@ -8,6 +8,11 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.9] - 2026-12-06
+
+### Fixed
+- The Flask-Login user loader uses SQLAlchemy 2.0's `Session.get` instead of the deprecated `User.query.get`. The legacy call ran on every authenticated request and stops working when the 1.x compatibility layer is dropped.
+
 ## [0.4.8] - 2026-12-06
 
 ### Fixed
@@ -332,6 +337,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.9]: https://github.com/blastbeng/spotisub/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/blastbeng/spotisub/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/blastbeng/spotisub/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/blastbeng/spotisub/compare/v0.4.5...v0.4.6
