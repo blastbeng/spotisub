@@ -858,7 +858,7 @@ def import_all_artists_top_tracks():
         constants.JOB_ATT_ID)
     if len(playlist_infos) > 0:
         for playlist_info in playlist_infos:
-            artist_top_tracks_run(playlist_info.uuid)
+            artist_top_tracks(playlist_info.uuid)
 
 
 def import_all_user_playlists():
