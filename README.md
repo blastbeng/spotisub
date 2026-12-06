@@ -149,6 +149,7 @@ lists all of them with defaults. The ones that change behaviour:
 | `TEXT_COMAPRE_MATCHING_ENABLED` | `0` | Enable the fuzzy comparison (**the name is misspelled in the code — copy it as-is**). |
 | `EXCLUDED_WORDS` | `acoustic,instrumental,demo` | Comma-separated words that reject a text-comparison candidate. |
 | `ARTIST_PLAYLIST_ENABLED` | `0` | Generate a top-tracks playlist for every artist in your library. |
+| `ARTIST_PLAYLIST_ALLOWLIST` | *(empty)* | Comma-separated artist names; when set, only those artists get an automatic top-tracks playlist. |
 | `PLAYLIST_GEN_SCHED` | `3` | Hours between two Spotify-playlist imports (`0` disables the job). |
 | `SAVED_GEN_SCHED` | `2` | Hours between *Liked Songs* refreshes. |
 | `ARTIST_TOP_GEN_SCHED` | `1` | Hours between artist top-tracks refreshes. |

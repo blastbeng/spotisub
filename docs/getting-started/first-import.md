@@ -10,7 +10,8 @@ On the first start Spotisub scans your library and creates empty playlist rows:
 - one playlist per Spotify playlist you own or follow that it can read,
 - one playlist with all your **Liked Songs**,
 - optionally one "Top Tracks" playlist per artist (only with
-  `ARTIST_PLAYLIST_ENABLED=1`).
+  `ARTIST_PLAYLIST_ENABLED=1`; set `ARTIST_PLAYLIST_ALLOWLIST` to restrict it to a
+  comma-separated list of artists instead of the whole library).
 
 The rows are created empty on purpose: importing thousands of tracks during boot would
 block the interface. **Rescan** fills them.

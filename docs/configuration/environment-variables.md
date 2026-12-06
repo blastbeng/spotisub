@@ -44,6 +44,7 @@ The REST URL Spotisub builds is
 | `TEXT_COMAPRE_MATCHING_ENABLED` | `0` | no | `1` enables fuzzy text matching when MBID matching fails. The misspelling is part of the public interface. |
 | `EXCLUDED_WORDS` | `acoustic,instrumental,demo` | no | Comma-separated words rejected **in text comparison only**; empty disables the filter |
 | `ARTIST_PLAYLIST_ENABLED` | `0` | no | `1` enables the artist top-tracks playlists |
+| `ARTIST_PLAYLIST_ALLOWLIST` | *(empty)* | no | Comma-separated artist names. When set, only these artists get an automatic top-tracks playlist; empty allows every artist. It filters generation, the scheduled refresh and **Reimport All**; it never deletes existing playlists. |
 
 !!! note "Recommendations are disabled upstream"
 
