@@ -274,3 +274,70 @@ def test_error_pages_render(template):
     html = _render('/no-such-page/', template, title='Error')
     assert 'empty-state' in html
     assert 'Back to overview' in html or 'Go to sign in' in html
+
+
+def _missing_row(**overrides):
+    """A song row for a track that is not in the music library."""
+    row = _song_row(subsonic_song_id=None, subsonic_artist_id=None)
+    row.update(overrides)
+    return row
+
+
+def test_missing_track_with_a_spotify_uri_can_be_downloaded():
+    """A missing track offers the SPOTDL download action, wired to its endpoint."""
+    html = _render(
+        '/playlist/pl-1/1/25/',
+        'playlist.html',
+        title='Playlist',
+        uuid='pl-1',
+        playlist_info={
+            'uuid': 'pl-1',
+            'subsonic_playlist_name': 'Spotisub - Mix',
+            'type_desc': 'User Playlists',
+            'ignored': 0,
+            'image': '',
+        },
+        sorting_dict={'Spotify Song Title': 'spotify_song.title'},
+        playlists=[_missing_row(spotify_song_uri='spotify:track:abc')],
+        **_pagination(),
+    )
+    assert "downloadSong('/download_song/spotify:track:abc/')" in html
+
+
+def test_album_rows_use_their_own_uri_for_the_download_action():
+    """Album/artist rows expose the track URI under a different column name."""
+    html = _render(
+        '/album/album-1/1/25/',
+        'album.html',
+        title='Album',
+        uuid='album-1',
+        album={
+            'uuid': 'album-1', 'name': 'Album One', 'ignored': 0,
+            'url': '', 'image': '', 'release_date': '2024',
+        },
+        sorting_dict={'Spotify Song Title': 'spotify_song.title'},
+        songs=[_album_row(subsonic_song_id=None, spotify_uri='spotify:track:zzz')],
+        **_pagination(),
+    )
+    assert "downloadSong('/download_song/spotify:track:zzz/')" in html
+
+
+def test_matched_track_has_no_download_action():
+    """A track already in the library is not offered for download."""
+    html = _render(
+        '/playlist/pl-1/1/25/',
+        'playlist.html',
+        title='Playlist',
+        uuid='pl-1',
+        playlist_info={
+            'uuid': 'pl-1',
+            'subsonic_playlist_name': 'Spotisub - Mix',
+            'type_desc': 'User Playlists',
+            'ignored': 0,
+            'image': '',
+        },
+        sorting_dict={'Spotify Song Title': 'spotify_song.title'},
+        playlists=[_song_row(spotify_song_uri='spotify:track:abc')],
+        **_pagination(),
+    )
+    assert 'downloadSong(' not in html

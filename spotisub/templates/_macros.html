@@ -97,7 +97,7 @@
 {% endmacro %}
 
 
-{% macro song_actions(relation_uuid, ignored_pl, song_uuid, ignored, subsonic_song_id) %}
+{% macro song_actions(relation_uuid, ignored_pl, song_uuid, ignored, subsonic_song_id, spotify_uri=none) %}
 {% if relation_uuid %}
     {% if ignored_pl == 1 %}
     <a href="javascript:void(0)" title="Stop ignoring in this playlist"
@@ -126,7 +126,14 @@
     {% endif %}
 
     {% if subsonic_song_id is none %}
-    <i class="fa fa-download static" title="Missing from Subsonic &mdash; can be fetched with SPOTDL" aria-hidden="true"></i>
+        {% if spotify_uri %}
+        <a href="javascript:void(0)" title="Download this song using SPOTDL"
+           onclick="downloadSong('{{ url_for('download_song', uri=spotify_uri) }}')">
+            <i class="fa fa-download" aria-hidden="true"></i>
+        </a>
+        {% else %}
+        <i class="fa fa-download static" title="Missing from Subsonic &mdash; can be fetched with SPOTDL" aria-hidden="true"></i>
+        {% endif %}
     {% endif %}
 {% endif %}
 {% endmacro %}
@@ -157,6 +164,7 @@
             <a href="{{ url_for('playlist', uuid=playlist_uuid, page=1, limit=limit, order='spotify_song.title', asc=1) }}">{{ row.subsonic_playlist_name }}</a>
         {% endif %}
     </td>
-    <td class="cell-actions">{{ song_actions(row.relation_uuid, row.ignored_pl, song_uuid, row.ignored, row.subsonic_song_id) }}</td>
+    {% set download_uri = row.spotify_song_uri if row.spotify_song_uri is defined and row.spotify_song_uri else (row.spotify_uri if row.spotify_uri is defined else none) %}
+    <td class="cell-actions">{{ song_actions(row.relation_uuid, row.ignored_pl, song_uuid, row.ignored, row.subsonic_song_id, download_uri) }}</td>
 </tr>
 {% endmacro %}

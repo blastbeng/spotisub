@@ -56,7 +56,7 @@ Downloads run on a **single-worker queue**: one at a time, in the background, wh
 import continues. A large backlog drains slowly; that is intentional (yt-dlp and Spotify
 both dislike bursts).
 
-There is also a manual **Download** button on each missing track in the playlist view.
+Missing tracks also carry a manual **Download** button (the download icon in the Actions column of the playlist view). Clicking it queues that single track in the same spotdl queue, without waiting for the next import.
 
 ## What happens afterwards
 

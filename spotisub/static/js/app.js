@@ -156,6 +156,19 @@ function callUrl(url) {
     xhr.send();
 }
 
+function downloadSong(url) {
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+            showCustomAlert(data.status === 'ok' ? 'Download' : 'Download failed',
+                data.message || 'The request returned no message');
+        })
+        .catch(function (error) {
+            console.error(error);
+            showCustomAlert('Error', 'An error occurred while requesting the download');
+        });
+}
+
 function searchPlaylistsResults(missing, page, limit) {
     var input = document.getElementById('text-search');
     var value = input ? input.value.trim() : '';
