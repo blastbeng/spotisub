@@ -8,6 +8,14 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.13] - 2026-12-06
+
+### Fixed
+- Setting `CACHE_DIR` now moves every persisted file there, not just the directory `entrypoint.sh` creates: the SQLite database, `secret_key`, the Spotify token, the pickled caches and the log all follow the setting. Previously the app kept writing to `<cwd>/cache` and `<repo>/cache`, so a `CACHE_DIR` pointed at a mounted volume stayed empty and the database lived in the container filesystem, lost on recreate. The Logs page also renders empty instead of failing when the log file does not exist yet.
+
+### Upgrade notes
+- Only relevant if you set `CACHE_DIR`. The new image writes the database, token and caches into that directory; copy the old cache contents there before starting it if you want to keep the match history and the Spotify token.
+
 ## [0.4.12] - 2026-12-06
 
 ### Fixed
@@ -352,6 +360,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.13]: https://github.com/blastbeng/spotisub/compare/v0.4.12...v0.4.13
 [0.4.12]: https://github.com/blastbeng/spotisub/compare/v0.4.11...v0.4.12
 [0.4.11]: https://github.com/blastbeng/spotisub/compare/v0.4.10...v0.4.11
 [0.4.10]: https://github.com/blastbeng/spotisub/compare/v0.4.9...v0.4.10
