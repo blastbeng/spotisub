@@ -8,6 +8,13 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.8] - 2026-12-06
+
+### Fixed
+- The artist page no longer answers 500: its row count built a join that SQLite rejected with `ambiguous column name: spotify_song_artist_relation.song_relation_uuid`. The page and its count now share one query builder.
+- `/song/`, `/album/` and `/artist/` answer 404 instead of 500 when the uuid is no longer in the cache database (stale bookmark, deleted track).
+- The manual spotdl download answers its documented 206 JSON error instead of 500 when Spotify cannot return the track uri.
+
 ## [0.4.7] - 2026-12-06
 
 ### Fixed
@@ -325,6 +332,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.8]: https://github.com/blastbeng/spotisub/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/blastbeng/spotisub/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/blastbeng/spotisub/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/blastbeng/spotisub/compare/v0.4.4...v0.4.5
