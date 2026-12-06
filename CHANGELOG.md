@@ -8,6 +8,11 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.4.12] - 2026-12-06
+
+### Fixed
+- Reimport All no longer stops when artist top-tracks playlists are enabled. The all-artist import called `artist_top_tracks_run()`, a function that does not exist, so with `ARTIST_PLAYLIST_ENABLED=1` the run raised `NameError` and the user-playlist import that follows never executed. It now calls `artist_top_tracks()`.
+
 ## [0.4.11] - 2026-12-06
 
 ### Fixed
@@ -347,6 +352,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.4.12]: https://github.com/blastbeng/spotisub/compare/v0.4.11...v0.4.12
 [0.4.11]: https://github.com/blastbeng/spotisub/compare/v0.4.10...v0.4.11
 [0.4.10]: https://github.com/blastbeng/spotisub/compare/v0.4.9...v0.4.10
 [0.4.9]: https://github.com/blastbeng/spotisub/compare/v0.4.8...v0.4.9
