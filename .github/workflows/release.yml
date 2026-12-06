@@ -115,7 +115,8 @@ jobs:
             if [ "${last_release}" != "chore(release): v${next}" ]; then
               echo "::error::the last chore(release) commit on dev is '${last_release}', not v${next}"; exit 1
             fi
-            git fetch origin --tags --force origin/latest
+            git fetch origin --tags --force \
+              "+refs/heads/latest:refs/remotes/origin/latest"
             if [ "$(git log -1 --format=%s origin/latest)" != "Merge dev into latest for v${next}" ]; then
               echo "::error::origin/latest is not the ${next} merge"; exit 1
             fi
@@ -439,6 +440,8 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin --tags --force \
+            "+refs/heads/latest:refs/remotes/origin/latest"
           git checkout -B latest origin/latest
           actual=$(grep -m1 -oP '^VERSION\s*=\s*"\K[^"]+' spotisub/database.py)
           if [ "${actual}" != "${VERSION}" ]; then
