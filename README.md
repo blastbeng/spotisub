@@ -162,6 +162,7 @@ lists all of them with defaults. The ones that change behaviour:
 | `LISTENBRAINZ_USER` | *(empty)* | ListenBrainz username whose playlists are imported; required when the integration is enabled. |
 | `LISTENBRAINZ_TOKEN` | *(empty)* | Optional ListenBrainz user token, needed for private playlists. |
 | `LISTENBRAINZ_GEN_SCHED` | `6` | Hours between ListenBrainz playlist refreshes (`0` disables the job). |
+| `MULTI_USER_ENABLED` | `0` | `1` gives every dashboard account its own Subsonic credentials and Spotify authorisation; see [Multi-user](#multi-user). |
 | `SCHEDULER_ENABLED` | `1` | `0` stops all scheduled work; manual rescans still work. |
 | `LOG_LEVEL` | `20` | Python log level (`10` debug … `50` critical). |
 | `SECRET_KEY` | *(auto)* | Signing key for the dashboard session. If unset, one is generated once and stored in `cache/secret_key`. |
@@ -172,6 +173,25 @@ Spotisub runs with a **single** gunicorn worker on purpose: the scheduler lives
 inside the process, so raising `workers` would run every job several times.
 Scheduler details: [Scheduler](https://blastbeng.github.io/spotisub/configuration/scheduler/).
 
+## Multi-user
+
+By default Spotisub is single-tenant: one dashboard account and one set of
+`SUBSONIC_*`/Spotify credentials for the whole install. Set
+`MULTI_USER_ENABLED=1` and every dashboard account can connect **its own**
+Spotify account and **its own** Subsonic account from the *Settings* page,
+then import and rescan its own playlists independently.
+
+- Accounts are created on the `/register` page (open only in multi-user mode).
+- Playlists written for a user are named `Spotisub - <username> - <playlist>` and
+  only that user sees them; playlists created before multi-user support stay
+  visible to everybody, so enabling the switch never hides an existing library.
+- Each account's credentials, Spotify token and MBID cache live in
+  `cache/users/<id>/` (settings file mode `0600`), next to the shared files.
+- Scheduled imports run once per configured account, inside its own context.
+- The ListenBrainz integration and artist top-tracks playlists are still
+  install-level: they use the environment credentials and are imported once for
+  the whole install.
+
 ## Data, cache and backups
 
 The only stateful directory is the cache directory: `/home/user/spotisub/cache` inside the image, `./cache` by default outside Docker, or `$CACHE_DIR` when you set it:
@@ -181,6 +201,7 @@ The only stateful directory is the cache directory: `/home/user/spotisub/cache` 
 | `spotisub.db` | Dashboard users and the match cache (playlists, tracks, matched/missing relations, ignore flags). |
 | `secret_key` | Auto-generated session key, if `SECRET_KEY` is not set. |
 | `spotipy_cache` | The Spotify OAuth token. Delete it to force a re-authentication. |
+| `users/<id>/` | In multi-user mode: the settings (Subsonic credentials), Spotify token, MBID cache and Spotify object cache of one account. |
 | `subsonic_cache.pkl` | MBID → song map of your library, rebuilt automatically when the library size changes. |
 | `spotisub.log` | Rotating log (1 MB × 5), also streamed to `docker compose logs`. |
 

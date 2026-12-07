@@ -8,6 +8,27 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.7.0] - 2026-12-07
+
+### Added
+- **Multi-user mode** (#78). Set `MULTI_USER_ENABLED=1` and every dashboard account created on `/register` gets its own identity inside Spotisub: connect your own Spotify authorisation and your own Subsonic server from the new **Settings** page, and Spotisub imports and rescans **only the playlists that account owns**, against **your** music server, with **your** credentials.
+  - Playlists written for an account are named `Spotisub - <username> - <playlist name>` and are visible only to that account.
+  - Playlists created before multi-user mode stay visible to every account, so enabling the switch never hides an existing library; the first rescan simply re-syncs them with the install credentials.
+  - Each account keeps its Spotify token, Subsonic settings and MBID cache in `cache/users/<id>/` (settings file mode `0600`); nothing is shared except the database and the log.
+  - The scheduled saved-tracks, playlist, artist and deleted-playlist jobs now run once per configured account inside that account's context; ListenBrainz playlists and artist top-tracks stay install-level and continue to use the environment credentials.
+- A **Settings** page (multi-user mode only) to connect/reconnect Spotify and to store the Subsonic host, port, path, user, password and SSL preference for the logged-in account.
+- `MULTI_USER_ENABLED` (`0` by default): turns the per-account mode on.
+
+### Changed
+- When `MULTI_USER_ENABLED=0` nothing changes: one account, one set of environment credentials, same playlist names as before.
+- `/register` is available only in multi-user mode and only to signed-out visitors; in single-tenant mode the first account still owns the install.
+- Opening a playlist, ignoring a track or rescanning a playlist that belongs to another account now returns 404 instead of acting on it.
+
+### Upgrade notes
+- Opt-in and additive: the default is `0`, and the only database change is a new `playlist_owner` table created automatically at boot — no migration step, existing rows are untouched.
+- `cache/` now may contain a `users/` subtree in multi-user mode; back it up together with the rest of the cache directory.
+- The new `MULTI_USER_ENABLED` variable is documented in `README.md`, `.env.sample` and the documentation site.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
@@ -379,6 +400,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.7.0]: https://github.com/blastbeng/spotisub/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/blastbeng/spotisub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/blastbeng/spotisub/compare/v0.4.13...v0.5.0
 [0.4.13]: https://github.com/blastbeng/spotisub/compare/v0.4.12...v0.4.13

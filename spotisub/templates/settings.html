@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Settings</h1>
+        <p class="page-subtitle">Subsonic account and Spotify authorisation of {{ username }}</p>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Spotify</h2>
+    {% if spotify_connected %}
+    <p class="page-subtitle">
+        <span class="status status-ok"><i class="fa fa-check" aria-hidden="true"></i></span>
+        This account has authorised Spotify. Reconnecting replaces the stored token.
+    </p>
+    {% else %}
+    <p class="page-subtitle">
+        No Spotify account connected yet: playlists cannot be imported until you authorise one.
+    </p>
+    {% endif %}
+    <button type="button" class="btn btn-primary" id="authenticate-spotify-btn"
+            onclick="authenticateSpotify()">
+        <i class="fa-brands fa-spotify" aria-hidden="true"></i>
+        {% if spotify_connected %}Reconnect Spotify{% else %}Connect Spotify{% endif %}
+    </button>
+</div>
+
+<div class="card">
+    <h2>Subsonic</h2>
+    <form method="post" action="{{ url_for('settings') }}">
+        <div class="form-field">
+            <label for="subsonic_host">Server address</label>
+            <input class="input" type="text" id="subsonic_host" name="subsonic_host"
+                   placeholder="https://music.example.com" value="{{ settings['subsonic_host'] or '' }}">
+        </div>
+        <div class="form-field">
+            <label for="subsonic_port">Port (optional)</label>
+            <input class="input" type="text" id="subsonic_port" name="subsonic_port"
+                   placeholder="443" value="{{ settings['subsonic_port'] or '' }}">
+        </div>
+        <div class="form-field">
+            <label for="subsonic_base_url">Path prefix (optional)</label>
+            <input class="input" type="text" id="subsonic_base_url" name="subsonic_base_url"
+                   placeholder="/navidrome" value="{{ settings['subsonic_base_url'] or '' }}">
+        </div>
+        <div class="form-field">
+            <label for="subsonic_user">Username</label>
+            <input class="input" type="text" id="subsonic_user" name="subsonic_user"
+                   value="{{ settings['subsonic_user'] or '' }}">
+        </div>
+        <div class="form-field">
+            <label for="subsonic_password">Password</label>
+            <input class="input" type="password" id="subsonic_password" name="subsonic_password"
+                   placeholder="{% if has_password %}stored, leave empty to keep it{% else %}required{% endif %}"
+                   autocomplete="new-password">
+        </div>
+        <div class="form-field">
+            <label for="subsonic_verify_ssl">
+                <input type="checkbox" id="subsonic_verify_ssl" name="subsonic_verify_ssl" value="1"
+                       {% if settings['subsonic_verify_ssl'] %}checked{% endif %}>
+                Verify the TLS certificate
+            </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+    <p class="page-subtitle">
+        The credentials are stored in this account's cache directory, readable only by the
+        Spotisub process (file mode 0600), exactly like the Spotify token cache.
+        Use <em>Check Subsonic</em> in the sidebar to test them.
+    </p>
+</div>
+{% endblock %}

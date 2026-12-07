@@ -1,14 +1,23 @@
 """Spotipy helper"""
 import os
 import logging
+import threading
 import spotipy
 from spotipy import SpotifyOAuth
 from spotisub import spotisub
 from spotisub import constants
+from spotisub import tenancy
 from spotisub.exceptions import SpotifyApiException
 
 
 SP = None
+SPOTIFY_SCOPE = ("user-top-read,user-library-read,"
+                 "user-read-recently-played,playlist-read-private")
+
+# One client per Spotisub account, so a job never imports another user's
+# playlists. In single-user mode this stays empty and SP is used instead.
+_user_clients = {}
+_user_clients_lock = threading.Lock()
 
 
 def get_secrets():
@@ -34,12 +43,13 @@ def get_secrets():
     raise SpotifyApiException()
 
 
-def create_sp_client():
-    """Creates the spotipy client"""
+def create_sp_client(cache_path=None):
+    """Creates the spotipy client, optionally with a per-user token cache"""
     secrets = get_secrets()
-    scope = "user-top-read,user-library-read,user-read-recently-played,playlist-read-private"
-    cache_path = os.path.join(constants.CACHE_DIR, 'spotipy_cache')
-    os.makedirs(constants.CACHE_DIR, exist_ok=True)
+    scope = SPOTIFY_SCOPE
+    if cache_path is None:
+        cache_path = os.path.join(constants.CACHE_DIR, 'spotipy_cache')
+    os.makedirs(os.path.dirname(cache_path) or constants.CACHE_DIR, exist_ok=True)
     
     try:
         creds = SpotifyOAuth(
@@ -63,8 +73,34 @@ def create_sp_client():
             "Please run Spotisub interactively first to cache a valid token.") from e
 
 
+def _get_user_sp_client(user_id):
+    """Return (building it once) the spotipy client of a Spotisub account"""
+    with _user_clients_lock:
+        client = _user_clients.get(user_id)
+        if client is not None:
+            return client
+        if not tenancy.has_spotify_token(user_id):
+            raise SpotifyApiException(
+                "This account has not authorised Spotify yet: open the "
+                "settings page and connect a Spotify account.")
+        client = create_sp_client(
+            cache_path=tenancy.spotify_cache_path(user_id))
+        _user_clients[user_id] = client
+        return client
+
+
+def invalidate_user_client(user_id):
+    """Forget the cached client of a user, after a new OAuth token was stored"""
+    with _user_clients_lock:
+        _user_clients.pop(user_id, None)
+
+
 def get_spotipy_client():
-    """Get the previously created spotipy client"""
+    """Get the spotipy client of the acting user"""
+    if tenancy.multi_user_enabled():
+        user_id = tenancy.get_current_user_id()
+        if user_id is not None:
+            return _get_user_sp_client(user_id)
     return SP
 
 

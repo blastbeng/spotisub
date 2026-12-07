@@ -14,6 +14,7 @@ from spotipy.exceptions import SpotifyException
 from spotisub import database
 from spotisub import constants
 from spotisub import utils
+from spotisub import tenancy
 from spotisub.exceptions import (SubsonicAuthException, SubsonicDataException,
                                  SubsonicOfflineException)
 from spotisub.classes import ComparisonHelper, SubsonicCache
@@ -79,6 +80,61 @@ def _build_pysonic(legacy_auth=False):
 pysonic = _build_pysonic()
 _auth_fallback_checked = False
 
+# One Subsonic connection per Spotisub account: in multi-user mode every user
+# points Spotisub at their own server (or their own account on a shared one).
+_user_connections = {}
+_user_connections_lock = threading.Lock()
+
+
+def _build_user_pysonic(settings, legacy_auth=False):
+    """Build the libsonic connection of a single Spotisub account."""
+    base_url = settings["subsonic_base_url"] or ""
+    return libsonic.Connection(
+        settings["subsonic_host"],
+        settings["subsonic_user"],
+        settings["subsonic_password"],
+        appName="Spotisub",
+        serverPath=base_url + "/rest",
+        port=settings["subsonic_port"],
+        insecure=not settings["subsonic_verify_ssl"],
+        legacyAuth=legacy_auth)
+
+
+def _acting_user_id():
+    """Return the user a connection must be built for, None for the env one."""
+    if not tenancy.multi_user_enabled():
+        return None
+    return tenancy.get_current_user_id()
+
+
+def _can_query_spotify():
+    """True when the acting user has a Spotify token to enrich the UI with."""
+    user_id = _acting_user_id()
+    return user_id is None or tenancy.has_spotify_token(user_id)
+
+
+def invalidate_user_connection(user_id):
+    """Forget the cached connection of a user, after their settings changed."""
+    with _user_connections_lock:
+        _user_connections.pop(user_id, None)
+
+
+def _user_connection(user_id):
+    """Return (building it once) the Subsonic connection of a user."""
+    settings = tenancy.subsonic_settings(user_id)
+    with _user_connections_lock:
+        connection = _user_connections.get(user_id)
+        if connection is None:
+            connection = _build_user_pysonic(settings)
+            _user_connections[user_id] = connection
+        return connection
+
+
+def _store_user_connection(user_id, connection):
+    """Replace the cached connection of a user."""
+    with _user_connections_lock:
+        _user_connections[user_id] = connection
+
 
 def download_track(url):
     """Download a track using spotdl, initializing the helper on first use."""
@@ -86,9 +142,17 @@ def download_track(url):
     spotdl_helper.download_track(url)
 
 
-def load_subsonic_cache_from_file() -> SubsonicCache:
+def _cache_key(user_id=None):
+    """Return the cache key of the acting user, None for the install cache."""
+    if user_id is not None:
+        return user_id
+    return _acting_user_id()
+
+
+def load_subsonic_cache_from_file(user_id=None) -> SubsonicCache:
     cache = SubsonicCache(0, {})
-    path = os.path.join(constants.CACHE_DIR, constants.SUBSONIC_CACHE_FILENAME)
+    path = tenancy.cache_file(
+        constants.SUBSONIC_CACHE_FILENAME, _cache_key(user_id))
     if os.path.exists(path):
         if os.stat(path).st_size == 0:
             os.remove(path)
@@ -98,11 +162,10 @@ def load_subsonic_cache_from_file() -> SubsonicCache:
     return cache
 
 
-def load_spotify_cache_from_file():
+def load_spotify_cache_from_file(user_id=None):
     object = ExpiringDict(max_len=10000, max_age_seconds=43200)
-    path = os.path.join(
-        constants.CACHE_DIR,
-        constants.SPOTIFY_OBJECT_CACHE_FILENAME)
+    path = tenancy.cache_file(
+        constants.SPOTIFY_OBJECT_CACHE_FILENAME, _cache_key(user_id))
     if os.path.exists(path):
         if os.stat(path).st_size == 0:
             os.remove(path)
@@ -116,12 +179,39 @@ def load_spotify_cache_from_file():
 
 # caches
 playlist_cache = ExpiringDict(max_len=500, max_age_seconds=300)
-spotify_cache = None
-subsonic_cache = load_subsonic_cache_from_file()
+_caches_lock = threading.Lock()
+_spotify_caches = {}
+_subsonic_caches = {}
+
+
+def get_spotify_cache():
+    """Return the Spotify object cache of the acting user."""
+    key = _cache_key()
+    with _caches_lock:
+        if key not in _spotify_caches:
+            _spotify_caches[key] = load_spotify_cache_from_file(key)
+        return _spotify_caches[key]
+
+
+def get_subsonic_cache():
+    """Return the Subsonic MBID cache of the acting user."""
+    key = _cache_key()
+    with _caches_lock:
+        if key not in _subsonic_caches:
+            _subsonic_caches[key] = load_subsonic_cache_from_file(key)
+        return _subsonic_caches[key]
+
+
+def set_subsonic_cache(cache):
+    """Store the Subsonic MBID cache of the acting user."""
+    key = _cache_key()
+    with _caches_lock:
+        _subsonic_caches[key] = cache
 
 
 def save_cache_object_to_file(obj, filename: str):
-    path = os.path.join(constants.CACHE_DIR, filename)
+    path = tenancy.cache_file(filename, _cache_key())
+    os.makedirs(os.path.dirname(path) or constants.CACHE_DIR, exist_ok=True)
     with open(path, 'wb') as f:
         pickle.dump(obj, f)
 
@@ -132,6 +222,7 @@ def get_spotify_object_from_cache(sp, spotify_uri, force=False):
         # identifiers: the Spotify API cannot resolve them and asking would
         # only raise.
         return None
+    spotify_cache = get_spotify_cache()
     if not force and spotify_uri in spotify_cache:
         return spotify_cache[spotify_uri]
     elif force:
@@ -144,7 +235,7 @@ def get_spotify_object_from_cache(sp, spotify_uri, force=False):
 
 def load_spotify_object_to_cache(sp, spotify_uri):
     try:
-        global spotify_cache
+        spotify_cache = get_spotify_cache()
         if spotify_uri in spotify_cache:
             return
         spotify_object = None
@@ -169,6 +260,7 @@ def is_subsonic_cache_stale() -> bool:
     try:
         # fetch what should be the last song in the subsonic library, according
         # to the cache
+        subsonic_cache = get_subsonic_cache()
         subsonic_search = check_pysonic_connection().search2(
             "",
             songCount=2,
@@ -235,13 +327,14 @@ def build_subsonic_cache() -> SubsonicCache:
         f'Found {cache.total_song_count} songs and {len(subsonic_songs_dict)} MBIDs in subsonic library.')
 
     save_cache_object_to_file(cache, constants.SUBSONIC_CACHE_FILENAME)
+    set_subsonic_cache(cache)
 
     return cache
 
 
 def check_and_get_subsonic_cache():
     if not is_subsonic_cache_stale():
-        return subsonic_cache
+        return get_subsonic_cache()
 
     logging.info(
         f'({threading.current_thread().ident}) subsonic cache is stale, rebuilding...')
@@ -311,7 +404,12 @@ def check_pysonic_connection():
     A rejected login is reported as `SubsonicAuthException` (with the
     server's own reason) instead of "server offline", and is never retried
     blindly: only transient connection errors get one retry.
+
+    In multi-user mode this returns the connection of the acting user.
     """
+    user_id = _acting_user_id()
+    if user_id is not None:
+        return _check_user_pysonic_connection(user_id)
     try:
         pysonic.getMusicFolders()
         return pysonic
@@ -332,6 +430,61 @@ def check_pysonic_connection():
                 'Cannot reach the Subsonic server at %s: %s' % (
                     constants.get_subsonic_rest_url(), str(retry_error))
             ) from retry_error
+
+
+def _check_user_pysonic_connection(user_id):
+    """Return the Subsonic connection of one Spotisub account.
+
+    Same contract as `check_pysonic_connection`: a rejected login raises
+    `SubsonicAuthException`, an unreachable server `SubsonicOfflineException`
+    (one retry), and a pre-1.13 server is probed once with password
+    authentication.
+    """
+    if not tenancy.is_subsonic_configured(user_id):
+        raise SubsonicAuthException(
+            'This account has no Subsonic credentials yet: open the settings '
+            'page and save the server address, username and password.')
+    settings = tenancy.subsonic_settings(user_id)
+    connection = _user_connection(user_id)
+    try:
+        connection.getMusicFolders()
+        return connection
+    except CredentialError as error:
+        legacy_connection = _build_user_pysonic(settings, legacy_auth=True)
+        try:
+            legacy_connection.getMusicFolders()
+        except CredentialError as legacy_error:
+            raise SubsonicAuthException(
+                'Subsonic authentication failed: %s (error code 40).\n'
+                'Target: %s, user: %s.\n'
+                'The server is reachable but rejected these credentials; fix '
+                'them on the Spotisub settings page.' % (
+                    str(legacy_error),
+                    tenancy.subsonic_rest_url(user_id),
+                    settings["subsonic_user"])) from legacy_error
+        except Exception as legacy_error:  # pylint: disable=broad-except
+            raise SubsonicOfflineException(
+                'Cannot reach the Subsonic server at %s: %s' % (
+                    tenancy.subsonic_rest_url(user_id),
+                    str(legacy_error))) from legacy_error
+        _store_user_connection(user_id, legacy_connection)
+        logging.warning(
+            "The Subsonic server of user %s rejected token authentication "
+            "and accepted password authentication.", user_id)
+        return legacy_connection
+    except Exception as error:  # pylint: disable=broad-except
+        logging.debug(
+            "Subsonic connection error: %s. Attempting retry...", str(error))
+        try:
+            connection.getMusicFolders()
+            return connection
+        except Exception as retry_error:  # pylint: disable=broad-except
+            logging.error(
+                "Subsonic connection failed after retry: %s", str(retry_error))
+            raise SubsonicOfflineException(
+                'Cannot reach the Subsonic server at %s: %s' % (
+                    tenancy.subsonic_rest_url(user_id),
+                    str(retry_error))) from retry_error
 
 
 def get_artists_array_names():
@@ -435,6 +588,14 @@ def generate_playlist(playlist_info):
         constants.PLAYLIST_PREFIX_DEFAULT_VALUE).replace(
         "\"",
         "")
+    user_id = _acting_user_id()
+    if user_id is not None:
+        # Playlist names are unique in Spotify, not across the users of a
+        # Spotisub install: scope the stored name (and so the Subsonic
+        # playlist name) with the owner.
+        playlist_info["owner_id"] = user_id
+        playlist_info["name"] = tenancy.scoped_playlist_name(
+            playlist_info["name"], user_id)
     return database.create_playlist(playlist_info)
 
 
@@ -444,6 +605,22 @@ def write_playlist(sp, playlist_info, results):
         playlist_info["prefix"] = os.environ.get(
             constants.PLAYLIST_PREFIX,
             constants.PLAYLIST_PREFIX_DEFAULT_VALUE)
+        user_id = _acting_user_id()
+        pl_info_row = None
+        if playlist_info.get("uuid") is not None:
+            pl_info_row = database.select_playlist_info_by_uuid(
+                playlist_info["uuid"])
+        if pl_info_row is not None and pl_info_row.uuid is not None:
+            if not database.is_playlist_visible(playlist_info["uuid"], user_id):
+                logging.warning(
+                    '(%s) Skipping playlist %s: it belongs to another user',
+                    str(threading.current_thread().ident),
+                    playlist_info["name"])
+                return
+            # The stored name is authoritative: it already carries the owner
+            # prefix in multi-user mode.
+            if pl_info_row.subsonic_playlist_name:
+                playlist_info["name"] = pl_info_row.subsonic_playlist_name
         playlist_id = get_playlist_id_by_name(
             playlist_info["prefix"].replace("\"", "") + playlist_info["name"])
         song_ids = []
@@ -838,7 +1015,8 @@ def select_all_songs(
             order=order,
             asc=asc,
             search=search,
-            playlist_uuid=playlist_uuid)
+            playlist_uuid=playlist_uuid,
+            user_id=_acting_user_id())
 
         has_been_deleted = False
 
@@ -866,12 +1044,14 @@ def select_all_songs(
 def select_all_playlists(spotipy_helper, page=None,
                          limit=None, order=None, asc=None):
     """get list of playlists"""
+    user_id = _acting_user_id()
     try:
         all_playlists, count = database.select_all_playlists(
             page=page,
             limit=limit,
             order=order,
-            asc=asc)
+            asc=asc,
+            user_id=user_id)
 
         has_been_deleted = False
 
@@ -879,11 +1059,17 @@ def select_all_playlists(spotipy_helper, page=None,
 
         ids = []
 
+        # Cover art is a nicety: an account that has not connected Spotify
+        # yet still gets its playlist list.
+        query_spotify = user_id is None or tenancy.has_spotify_token(user_id)
+
         for playlist in all_playlists:
             playlist["image"] = ""
             if "subsonic_playlist_id" in playlist and playlist[
                     "subsonic_playlist_id"] is not None and playlist["subsonic_playlist_id"] not in ids:
                 ids.append(playlist["subsonic_playlist_id"])
+            if not query_spotify:
+                continue
             if playlist["type"] == constants.JOB_ATT_ID or playlist["type"] == constants.JOB_AR_ID:
                 spotify_artist = get_spotify_object_from_cache(
                     spotipy_helper.get_spotipy_client(), playlist["spotify_playlist_uri"])
@@ -985,8 +1171,9 @@ def is_ignored(subsonic_song_id, playlist_name):
 def remove_subsonic_deleted_playlist():
     """fix user manually deleted playlists"""
 
-    spotisub_playlists, count = database.select_all_playlists()
-    spotisub_songs, count = database.select_all_songs()
+    user_id = _acting_user_id()
+    spotisub_playlists, count = database.select_all_playlists(user_id=user_id)
+    spotisub_songs, count = database.select_all_songs(user_id=user_id)
 
     ids = []
 
@@ -1132,6 +1319,8 @@ def select_playlist_info_by_uuid(spotipy_helper, uuid):
     playlist_info["type_desc"] = string.capwords(
         playlist_info_db.type.replace("_", " "))
     playlist_info["image"] = ""
+    if not _can_query_spotify():
+        return playlist_info
     if playlist_info["type"] == constants.JOB_ATT_ID or playlist_info["type"] == constants.JOB_AR_ID:
         spotify_artist = get_spotify_object_from_cache(
             spotipy_helper.get_spotipy_client(),
@@ -1175,4 +1364,3 @@ def download_song(spotipy_helper, uri):
         return False
 
 
-spotify_cache = load_spotify_cache_from_file()
