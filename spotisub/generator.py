@@ -15,6 +15,8 @@ from spotisub import spotisub
 from spotisub import constants
 from spotisub import database
 from spotisub import utils
+from spotisub.exceptions import ListenBrainzException
+from spotisub.helpers import listenbrainz_helper
 from spotisub.helpers import spotipy_helper
 from spotisub.helpers import subsonic_helper
 from spotisub.threading.spotisub_thread import thread_with_trace
@@ -138,6 +140,29 @@ def scan_user_playlists(offset=0):
     if len(playlist_result['items']) != 0:
         scan_user_playlists(offset=offset + REQUEST_LIMIT)
     return
+
+
+def scan_listenbrainz_playlists():
+    """Create an empty playlist row for every ListenBrainz user playlist"""
+    if not listenbrainz_helper.is_enabled():
+        return
+    try:
+        playlists = listenbrainz_helper.get_user_playlists()
+    except ListenBrainzException as error:
+        logging.warning(
+            '(%s) Could not list the ListenBrainz playlists: %s',
+            str(threading.current_thread().ident), error)
+        return
+    except Exception:
+        utils.write_exception()
+        return
+    for playlist in playlists:
+        playlist_info = {}
+        playlist_info["name"] = playlist["title"]
+        playlist_info["spotify_uri"] = None
+        playlist_info["type"] = constants.JOB_LB_ID
+        playlist_info["import_arg"] = playlist["mbid"]
+        subsonic_helper.generate_playlist(playlist_info)
 
 
 def init_artists_top_tracks():
@@ -264,6 +289,33 @@ def init_user_playlists():
                         id=constants.JOB_UP_ID,
                         replace_existing=True,
                         max_instances=1)
+
+
+def init_listenbrainz_playlists():
+    """Init ListenBrainz playlists job"""
+    if not listenbrainz_helper.is_enabled() or os.environ.get(
+            constants.LISTENBRAINZ_GEN_SCHED,
+            constants.LISTENBRAINZ_GEN_SCHED_DEFAULT_VALUE) == "0":
+        if scheduler.get_job(id=constants.JOB_LB_ID) is not None:
+            scheduler.remove_job(id=constants.JOB_LB_ID)
+        return
+    playlist_infos = database.select_playlist_info_by_type(
+        constants.JOB_LB_ID)
+    if len(playlist_infos) > 0:
+        playlist_info = random.choice(playlist_infos)
+        if playlist_info is not None and playlist_info.uuid is not None:
+            if scheduler.get_job(constants.JOB_LB_ID) is None:
+                scheduler.add_job(
+                    func=listenbrainz_playlists,
+                    trigger="interval",
+                    args=[playlist_info.uuid],
+                    hours=int(
+                        os.environ.get(
+                            constants.LISTENBRAINZ_GEN_SCHED,
+                            constants.LISTENBRAINZ_GEN_SCHED_DEFAULT_VALUE)),
+                    id=constants.JOB_LB_ID,
+                    replace_existing=True,
+                    max_instances=1)
 
 
 def artist_top_tracks(uuid):
@@ -557,6 +609,80 @@ def get_user_playlists_run(uuid, offset=0):
                 scheduler.remove_job(id=constants.JOB_UP_ID)
 
 
+def listenbrainz_playlists(uuid=None):
+    """import ListenBrainz playlists"""
+    if not listenbrainz_helper.is_enabled():
+        if scheduler.get_job(id=constants.JOB_LB_ID) is not None:
+            scheduler.remove_job(id=constants.JOB_LB_ID)
+        return
+    if not utils.check_thread_running_by_name("reimport_all"):
+        thread = thread_with_trace(
+            target=lambda: listenbrainz_playlists_run(uuid),
+            name=constants.JOB_LB_ID + "_" + (uuid or ""))
+        thread.start()
+        thread.join()
+    else:
+        logging.info(
+            "Skipping thread execution because a full reimport process is running")
+
+
+def listenbrainz_playlists_run(uuid=None):
+    """import ListenBrainz playlists run"""
+    if uuid is not None:
+        playlist_infos = [database.select_playlist_info_by_uuid(uuid)]
+    else:
+        playlist_infos = database.select_playlist_info_by_type(
+            constants.JOB_LB_ID)
+    sp = spotipy_helper.get_spotipy_client()
+    for playlist_info_db in playlist_infos:
+        if playlist_info_db is None or playlist_info_db.uuid is None:
+            continue
+        try:
+            playlist = listenbrainz_helper.get_playlist(
+                playlist_info_db.import_arg)
+            tracks = listenbrainz_helper.playlist_tracks(playlist)
+            playlist_info = {}
+            playlist_info["uuid"] = playlist_info_db.uuid
+            playlist_info["name"] = playlist_info_db.subsonic_playlist_name
+            playlist_info["spotify_uri"] = None
+            playlist_info["type"] = constants.JOB_LB_ID
+            playlist_info["import_arg"] = playlist_info_db.import_arg
+            logging.info(
+                '(%s) Importing ListenBrainz playlist: %s',
+                str(threading.current_thread().ident),
+                playlist_info_db.subsonic_playlist_name)
+            subsonic_helper.write_playlist(
+                sp, playlist_info, {"tracks": tracks})
+        except ListenBrainzException as error:
+            logging.warning(
+                '(%s) Skipping ListenBrainz playlist %s: %s',
+                str(threading.current_thread().ident),
+                playlist_info_db.subsonic_playlist_name, error)
+        except Exception:
+            logging.warning(
+                '(%s) Skipping ListenBrainz playlist %s',
+                str(threading.current_thread().ident),
+                playlist_info_db.subsonic_playlist_name)
+            utils.write_exception()
+
+    if os.environ.get(constants.LISTENBRAINZ_GEN_SCHED,
+                      constants.LISTENBRAINZ_GEN_SCHED_DEFAULT_VALUE) == "0":
+        if scheduler.get_job(id=constants.JOB_LB_ID) is not None:
+            scheduler.remove_job(id=constants.JOB_LB_ID)
+    else:
+        playlist_infos = database.select_playlist_info_by_type(
+            constants.JOB_LB_ID)
+        if len(playlist_infos) > 0 and scheduler.get_job(
+                id=constants.JOB_LB_ID) is not None:
+            playlist_info = random.choice(playlist_infos)
+            scheduler.modify_job(
+                args=[playlist_info.uuid],
+                id=constants.JOB_LB_ID
+            )
+        elif scheduler.get_job(id=constants.JOB_LB_ID) is not None:
+            scheduler.remove_job(id=constants.JOB_LB_ID)
+
+
 def get_user_saved_tracks_playlist(result, offset_tracks=0):
     """get user saved tracks playlist"""
     sp = spotipy_helper.get_spotipy_client()
@@ -716,6 +842,14 @@ def reimport(uuid):
                 [uuid],
                 constants.SAVED_GEN_SCHED,
                 constants.SAVED_GEN_SCHED_DEFAULT_VALUE)
+        elif playlist_info.type == constants.JOB_LB_ID:
+            run_job_now(
+                timedelta_sec,
+                listenbrainz_playlists,
+                constants.JOB_LB_ID,
+                [uuid],
+                constants.LISTENBRAINZ_GEN_SCHED,
+                constants.LISTENBRAINZ_GEN_SCHED_DEFAULT_VALUE)
     return None
 
 
@@ -807,6 +941,7 @@ def init_jobs():
                           constants.ARTIST_PLAYLIST_ENABLED_DEFAULT_VALUE) == "1":
             init_artists_top_tracks()
         init_user_playlists()
+        init_listenbrainz_playlists()
     except EOFError:
         logging.error(
             "Spotify auth failed during job init (non-interactive env). "
@@ -828,6 +963,7 @@ def scan_library():
                           constants.ARTIST_PLAYLIST_ENABLED_DEFAULT_VALUE) == "1":
             scan_artists_top_tracks()
         scan_user_playlists()
+        scan_listenbrainz_playlists()
     except EOFError:
         logging.error(
             "Spotify auth failed during library scan (non-interactive env). "
@@ -859,6 +995,7 @@ def reimport_all_thread():
                           constants.ARTIST_PLAYLIST_ENABLED_DEFAULT_VALUE) == "1":
             import_all_artists_top_tracks()
         import_all_user_playlists()
+        import_all_listenbrainz_playlists()
     except EOFError:
         logging.error(
             "Spotify auth failed during reimport (non-interactive env). "
@@ -905,6 +1042,13 @@ def import_all_user_playlists():
     if len(playlist_infos) > 0:
         for playlist_info in playlist_infos:
             get_user_playlists_run(playlist_info.uuid)
+
+
+def import_all_listenbrainz_playlists():
+    """Refresh every ListenBrainz playlist registered in the database"""
+    if not listenbrainz_helper.is_enabled():
+        return
+    listenbrainz_playlists_run()
 
 
 scheduler.add_job(

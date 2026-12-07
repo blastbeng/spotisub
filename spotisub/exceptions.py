@@ -23,3 +23,7 @@ class SubsonicDataException(Exception):
 
 class SpotdlException(Exception):
     "Error downloading a track with spotdl"
+
+
+class ListenBrainzException(Exception):
+    "Error retrieving data from ListenBrainz"

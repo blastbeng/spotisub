@@ -82,6 +82,7 @@ nav:
       - Navidrome: integrations/navidrome.md
       - spotdl (automatic downloads): integrations/spotdl.md
       - Lidarr: integrations/lidarr.md
+      - ListenBrainz: integrations/listenbrainz.md
   - API:
       - api/index.md
       - REST API reference: api/endpoints.md

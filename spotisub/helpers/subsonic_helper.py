@@ -127,6 +127,11 @@ def save_cache_object_to_file(obj, filename: str):
 
 
 def get_spotify_object_from_cache(sp, spotify_uri, force=False):
+    if not spotify_uri or not spotify_uri.startswith("spotify:"):
+        # ListenBrainz tracks and artists are stored with synthetic `lbz:`
+        # identifiers: the Spotify API cannot resolve them and asking would
+        # only raise.
+        return None
     if not force and spotify_uri in spotify_cache:
         return spotify_cache[spotify_uri]
     elif force:
@@ -408,10 +413,17 @@ def add_missing_values_to_track(sp, track):
         if "album" not in track or not has_isrc(track):
             spotify_track = get_spotify_object_from_cache(sp, uri)
             if spotify_track is not None:
-                track = spotify_track
+                listenbrainz_mbid = track.get("listenbrainz_mbid")
+                track = dict(spotify_track)
+                if listenbrainz_mbid is not None:
+                    track["listenbrainz_mbid"] = listenbrainz_mbid
             time.sleep(0.25)
         if "uri" not in track:
             track["uri"] = uri
+        return track
+    if track.get("listenbrainz_mbid") is not None:
+        # ListenBrainz tracks have no Spotify id to enrich: they are matched
+        # through their MusicBrainz recording MBID instead.
         return track
     return None
 
@@ -572,19 +584,34 @@ def write_playlist(sp, playlist_info, results):
             str(threading.current_thread().ident))
 
 
+def get_track_mbids(track) -> list:
+    """Return the MusicBrainz recording MBIDs that can identify a track.
+
+    ListenBrainz playlists already provide the recording MBID, so no
+    MusicBrainz lookup is needed for them. Spotify tracks are resolved from
+    their ISRC.
+    """
+    listenbrainz_mbid = track.get("listenbrainz_mbid")
+    if listenbrainz_mbid is not None:
+        return [listenbrainz_mbid]
+    if not has_isrc(track):
+        return []
+    return musicbrainz_helper.get_mbids_from_isrc(
+        track["external_ids"]["isrc"])
+
+
 def get_subsonic_track_via_mbid(
         comparison_helper, subsonic_tracks_dict: dict[str, dict]) -> dict | None:
-    isrc = comparison_helper.track["external_ids"]["isrc"]
-    spotify_track_mbids = musicbrainz_helper.get_mbids_from_isrc(isrc)
+    track_mbids = get_track_mbids(comparison_helper.track)
     matched_track = None
-    for mbid in spotify_track_mbids:
+    for mbid in track_mbids:
         if mbid in subsonic_tracks_dict:
             matched_track = subsonic_tracks_dict[mbid]
             break
 
     if matched_track is None:
         logging.debug(
-            f'({threading.current_thread().ident}) Spotify track with mbids {spotify_track_mbids} was not found in library.')
+            f'({threading.current_thread().ident}) Spotify track with mbids {track_mbids} was not found in library.')
 
     return matched_track
 
@@ -674,7 +701,8 @@ def match_with_subsonic_track(
         subsonic_tracks_dict) -> ComparisonHelper:
     """compare spotify track to subsonic one"""
     matched_track = None
-    if has_isrc(comparison_helper.track):
+    if has_isrc(comparison_helper.track) or comparison_helper.track.get(
+            "listenbrainz_mbid") is not None:
         matched_track = get_subsonic_track_via_mbid(
             comparison_helper, subsonic_tracks_dict)
 

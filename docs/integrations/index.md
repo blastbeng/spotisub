@@ -1,6 +1,6 @@
 # Integrations
 
-Spotisub talks to your music server, and optionally to two more services.
+Spotisub talks to your music server, and optionally to a few more services.
 
 <div class="grid cards" markdown>
 
@@ -24,6 +24,13 @@ Spotisub talks to your music server, and optionally to two more services.
     artist" switch.
 
     [:octicons-arrow-right-24: Lidarr gating](lidarr.md)
+
+-   **ListenBrainz**
+    ---
+    Import the playlists of a ListenBrainz user. Their tracks already carry a
+    MusicBrainz recording MBID, so no Spotify lookup is needed to match them.
+
+    [:octicons-arrow-right-24: ListenBrainz import](listenbrainz.md)
 
 </div>
 
