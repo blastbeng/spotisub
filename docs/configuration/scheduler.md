@@ -19,6 +19,7 @@ and no external scheduler: a single APScheduler instance lives in the gunicorn p
 | `saved_tracks` | `SAVED_GEN_SCHED`, 2 h | Imports your **Liked Songs** |
 | `user_playlists` | `PLAYLIST_GEN_SCHED`, 3 h | Imports **one random** Spotify playlist |
 | `artist_top_tracks` | `ARTIST_TOP_GEN_SCHED`, 1 h | Imports **one random** artist's top tracks (only with `ARTIST_PLAYLIST_ENABLED=1`, and only for `ARTIST_PLAYLIST_ALLOWLIST` when it is set) |
+| `listenbrainz_playlists` | `LISTENBRAINZ_GEN_SCHED`, 6 h | Imports **one random** ListenBrainz playlist (only with `LISTENBRAINZ_ENABLED=1`) |
 | `reimport_all` | manual | Rescan every playlist at once |
 
 `init_jobs` and `scan_library` also run **once at every container start**, which is why
@@ -44,8 +45,9 @@ If you want everything imported **now**, use **Rescan → all playlists** on the
 Set its interval to `0`:
 
 ```ini
-SAVED_GEN_SCHED=0      # stop automatic Liked Songs imports
-PLAYLIST_GEN_SCHED=0   # stop automatic user-playlist imports
+SAVED_GEN_SCHED=0         # stop automatic Liked Songs imports
+PLAYLIST_GEN_SCHED=0      # stop automatic user-playlist imports
+LISTENBRAINZ_GEN_SCHED=0  # stop automatic ListenBrainz imports
 ```
 
 Intervals are read when the job is registered, which happens at startup, so

@@ -88,6 +88,17 @@ See [spotdl](../integrations/spotdl.md).
 
 See [Lidarr](../integrations/lidarr.md).
 
+## ListenBrainz
+
+| Variable | Default | Required | Description |
+|---|---|---|---|
+| `LISTENBRAINZ_ENABLED` | `0` | no | `1` imports the playlists of the `LISTENBRAINZ_USER` account, matched by MusicBrainz recording MBID |
+| `LISTENBRAINZ_USER` | *(empty)* | when enabled | ListenBrainz username whose playlists are imported |
+| `LISTENBRAINZ_TOKEN` | *(empty)* | no | ListenBrainz user token; needed for private playlists |
+| `LISTENBRAINZ_GEN_SCHED` | `6` | no | Hours between ListenBrainz playlist imports; `0` disables the job |
+
+See [ListenBrainz](../integrations/listenbrainz.md).
+
 ## Application and runtime
 
 | Variable | Default | Required | Description |

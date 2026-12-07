@@ -126,7 +126,7 @@
     {% endif %}
 
     {% if subsonic_song_id is none %}
-        {% if spotify_uri %}
+        {% if spotify_uri and spotify_uri.startswith('spotify:') %}
         <a href="javascript:void(0)" title="Download this song using SPOTDL"
            onclick="downloadSong('{{ url_for('download_song', uri=spotify_uri) }}')">
             <i class="fa fa-download" aria-hidden="true"></i>

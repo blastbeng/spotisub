@@ -8,6 +8,20 @@ Sections up to `0.3.6` were backfilled from the existing git tags and GitHub
 Releases when automated releases were introduced; they are not itemised
 commit-by-commit.
 
+## [0.6.0] - 2026-12-07
+
+### Added
+- **ListenBrainz as a second playlist source** (#93). Set `LISTENBRAINZ_ENABLED=1` and `LISTENBRAINZ_USER=<your username>` and Spotisub imports the playlists created by that ListenBrainz account into your music server, exactly like the Spotify ones: real Subsonic playlists, the *Missing* page, ignore flags, per-playlist **Rescan**, and **Reimport All**. ListenBrainz tracks carry a MusicBrainz recording MBID, so they are matched directly against your library's `musicBrainzId` tags — no Spotify or MusicBrainz lookup per track. Tracks that have neither an MBID nor a Spotify identifier are skipped with a log line; `TEXT_COMAPRE_MATCHING_ENABLED=1` still retries the rest by title/artist.
+- `LISTENBRAINZ_TOKEN`: optional ListenBrainz user token, needed for private playlists.
+- `LISTENBRAINZ_GEN_SCHED` (`6` hours by default, `0` disables): how often one ListenBrainz playlist is refreshed.
+
+### Changed
+- The spotdl download button is now shown only for tracks that have a real Spotify URI, so tracks imported from ListenBrainz no longer offer a download that cannot work.
+- A ListenBrainz answer that is not JSON (the API returns an HTML browser check when it rate limits a client) is logged as a clear warning instead of a JSON traceback, and one failing playlist never stops the run.
+
+### Upgrade notes
+- No database or configuration change for existing installations: the four new variables default to *off* / *empty*, and ListenBrainz playlists live in the existing playlist tables.
+
 ## [0.5.0] - 2026-12-06
 
 ### Added
@@ -365,6 +379,7 @@ commit-by-commit.
 ### Changed
 - REST endpoints drive the scheduler jobs instead of running work inline.
 
+[0.6.0]: https://github.com/blastbeng/spotisub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/blastbeng/spotisub/compare/v0.4.13...v0.5.0
 [0.4.13]: https://github.com/blastbeng/spotisub/compare/v0.4.12...v0.4.13
 [0.4.12]: https://github.com/blastbeng/spotisub/compare/v0.4.11...v0.4.12

@@ -34,6 +34,11 @@ server, and a folder full of music — and keeps them in step:
 4. **Shows you what it could not match** on the *Missing* page, where a track,
    album, artist or whole playlist can be ignored so it is never searched again.
 
+With `LISTENBRAINZ_ENABLED=1` the playlists of a **ListenBrainz** user are imported
+too: their tracks already carry a MusicBrainz recording MBID, so they are matched
+against your library without any Spotify lookup. See
+[ListenBrainz](https://blastbeng.github.io/spotisub/integrations/listenbrainz/).
+
 Nothing on Spotify is ever modified: the requested scopes are read-only
 (`playlist-read-private`, `user-library-read`, `user-top-read`,
 `user-read-recently-played`).
@@ -49,7 +54,7 @@ Nothing on Spotify is ever modified: the requested scopes are read-only
 | A Subsonic-API server with your music in it | Navidrome, Airsonic, Gonic, … — that is where the playlists are written. |
 | `musicBrainzId` tags on your files *(optional)* | Enables exact MBID matching. Without them, only the text comparison can match. |
 | Docker *(recommended)*, or Python 3.12 from source | How Spotisub is packaged. |
-| Outbound HTTPS to Spotify and MusicBrainz | `accounts.spotify.com`, `api.spotify.com`, `musicbrainz.org`. |
+| Outbound HTTPS to Spotify and MusicBrainz | `accounts.spotify.com`, `api.spotify.com`, `musicbrainz.org`, and `api.listenbrainz.org` when ListenBrainz import is enabled. |
 
 ## Quick start (Docker)
 
@@ -153,6 +158,10 @@ lists all of them with defaults. The ones that change behaviour:
 | `PLAYLIST_GEN_SCHED` | `3` | Hours between two Spotify-playlist imports (`0` disables the job). |
 | `SAVED_GEN_SCHED` | `2` | Hours between *Liked Songs* refreshes. |
 | `ARTIST_TOP_GEN_SCHED` | `1` | Hours between artist top-tracks refreshes. |
+| `LISTENBRAINZ_ENABLED` | `0` | `1` imports the playlists of a ListenBrainz user, matched by MusicBrainz recording MBID. |
+| `LISTENBRAINZ_USER` | *(empty)* | ListenBrainz username whose playlists are imported; required when the integration is enabled. |
+| `LISTENBRAINZ_TOKEN` | *(empty)* | Optional ListenBrainz user token, needed for private playlists. |
+| `LISTENBRAINZ_GEN_SCHED` | `6` | Hours between ListenBrainz playlist refreshes (`0` disables the job). |
 | `SCHEDULER_ENABLED` | `1` | `0` stops all scheduled work; manual rescans still work. |
 | `LOG_LEVEL` | `20` | Python log level (`10` debug … `50` critical). |
 | `SECRET_KEY` | *(auto)* | Signing key for the dashboard session. If unset, one is generated once and stored in `cache/secret_key`. |
