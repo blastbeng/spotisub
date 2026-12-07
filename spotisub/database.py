@@ -59,6 +59,7 @@ USER = 'user'
 CONFIG_TABLE = 'config_table'
 SUBSONIC_SPOTIFY_RELATION = 'subsonic_spotify_relation'
 PLAYLIST_INFO = 'playlist_info'
+PLAYLIST_OWNER = 'playlist_owner'
 SPOTIFY_SONG = 'spotify_song'
 SPOTIFY_ARTIST = 'spotify_artist'
 SPOTIFY_ALBUM = 'spotify_album'
@@ -212,6 +213,11 @@ class Database:
                               'ignored', Integer, nullable=False, default=0)
                           )
 
+    playlist_owner = Table(
+        PLAYLIST_OWNER, metadata, Column(
+            'playlist_info_uuid', String(36), primary_key=True, nullable=False),
+        Column('user_id', Integer, nullable=False))
+
 
 def create_db_tables():
     """Create tables"""
@@ -304,6 +310,36 @@ def user_exists():
         conn.close()
 
     return False
+
+
+def select_user_ids():
+    """Return the ids of every Spotisub account."""
+    user_ids = []
+    with dbms.db_engine.connect() as conn:
+        stmt = select(dbms.user.c.id)
+        stmt = stmt.order_by(dbms.user.c.id)
+        stmt.compile()
+        cursor = conn.execute(stmt)
+        for row in cursor.fetchall():
+            user_ids.append(row.id)
+        cursor.close()
+    return user_ids
+
+
+def select_username(user_id):
+    """Return the username of an account, None when it does not exist."""
+    username = None
+    if user_id is None:
+        return None
+    with dbms.db_engine.connect() as conn:
+        stmt = select(dbms.user.c.username).where(
+            dbms.user.c.id == user_id)
+        stmt.compile()
+        cursor = conn.execute(stmt)
+        for row in cursor.fetchall():
+            username = row.username
+        cursor.close()
+    return username
 
 
 def insert_song(playlist_info, subsonic_track,
@@ -399,8 +435,12 @@ def insert_playlist_type(conn, playlist_info):
         logging.info(
             '(%s) Initializing empty playlist %s, to trigger the manual population use the Rescan function.', str(
                 threading.current_thread().ident), playlist_info["name"])
-        return select_playlist_info_by_name_with_conn(
+        inserted = select_playlist_info_by_name_with_conn(
             conn, playlist_info["name"])
+        if inserted is not None:
+            set_playlist_owner(
+                conn, inserted.uuid, playlist_info.get("owner_id"))
+        return inserted
     else:
         stmt = update(
             dbms.playlist_info).where(
@@ -412,8 +452,73 @@ def insert_playlist_type(conn, playlist_info):
             prefix=playlist_info["prefix"].replace("\"", ""))
         stmt.compile()
         conn.execute(stmt)
+        set_playlist_owner(
+            conn, playlist_info_db.uuid, playlist_info.get("owner_id"))
         return select_playlist_info_by_uuid_with_conn(
             conn, playlist_info_db.uuid)
+
+
+def set_playlist_owner(conn, playlist_uuid, user_id):
+    """Record the owner of a playlist, unless it already has one."""
+    if playlist_uuid is None or user_id is None:
+        return
+    stmt = select(dbms.playlist_owner.c.user_id).where(
+        dbms.playlist_owner.c.playlist_info_uuid == playlist_uuid)
+    stmt.compile()
+    cursor = conn.execute(stmt)
+    existing = cursor.fetchall()
+    cursor.close()
+    if existing:
+        return
+    stmt = insert(dbms.playlist_owner).values(
+        playlist_info_uuid=playlist_uuid, user_id=user_id)
+    stmt.compile()
+    conn.execute(stmt)
+
+
+def select_playlist_owner(playlist_uuid):
+    """Return the id of the user owning a playlist, None when it is shared."""
+    owner_id = None
+    with dbms.db_engine.connect() as conn:
+        stmt = select(dbms.playlist_owner.c.user_id).where(
+            dbms.playlist_owner.c.playlist_info_uuid == playlist_uuid)
+        stmt.compile()
+        cursor = conn.execute(stmt)
+        for row in cursor.fetchall():
+            owner_id = row.user_id
+        cursor.close()
+    return owner_id
+
+
+def is_playlist_visible(playlist_uuid, user_id):
+    """True when a user may see a playlist.
+
+    Playlists created before multi-user support (and playlists created
+    outside a user context) have no owner row: they stay visible to
+    everybody, so enabling the feature never hides an existing library.
+    """
+    if user_id is None:
+        return True
+    owner_id = select_playlist_owner(playlist_uuid)
+    return owner_id is None or owner_id == user_id
+
+
+def _filter_by_owner(stmt, user_id):
+    """Restrict a playlist_info statement to the playlists a user may see."""
+    stmt = stmt.outerjoin(
+        dbms.playlist_owner,
+        dbms.playlist_owner.c.playlist_info_uuid == dbms.playlist_info.c.uuid)
+    if user_id is not None:
+        stmt = stmt.where(or_(
+            dbms.playlist_owner.c.user_id.is_(None),
+            dbms.playlist_owner.c.user_id == user_id))
+    return stmt
+
+
+def visible_playlist_uuids(user_id):
+    """Return a subquery with the uuids of the playlists a user may see."""
+    stmt = select(dbms.playlist_info.c.uuid)
+    return _filter_by_owner(stmt, user_id).subquery()
 
 
 def select_ignore_playlist_by_name(name):
@@ -459,13 +564,14 @@ def select_playlist_info_by_name(name):
     return value
 
 
-def select_distinct_type_name():
+def select_distinct_type_name(user_id=None):
     """select spotify artists by uuid"""
     values = []
     with dbms.db_engine.connect() as conn:
         value = None
         stmt = select(
             distinct(dbms.playlist_info.c.type))
+        stmt = _filter_by_owner(stmt, user_id)
         stmt.compile()
         cursor = conn.execute(stmt)
         records = cursor.fetchall()
@@ -549,7 +655,7 @@ def select_playlist_info_by_arg_with_conn(conn, arg):
     return value
 
 
-def select_playlist_info_by_type(type):
+def select_playlist_info_by_type(type, user_id=None):
     """select spotify artists by uuid"""
     records = []
     with dbms.db_engine.connect() as conn:
@@ -563,6 +669,7 @@ def select_playlist_info_by_type(type):
             dbms.playlist_info.c.type,
             dbms.playlist_info.c.import_arg).where(
             dbms.playlist_info.c.type == type)
+        stmt = _filter_by_owner(stmt, user_id)
         stmt.compile()
         cursor = conn.execute(stmt)
         records = cursor.fetchall()
@@ -818,7 +925,8 @@ def select_all_songs(
         search=None,
         song_uuid=None,
         subsonic_song_id=None,
-        playlist_uuid=None):
+        playlist_uuid=None,
+        user_id=None):
     """select playlists from database"""
     records = []
     stmt = None
@@ -868,6 +976,9 @@ def select_all_songs(
             dbms.spotify_artist,
             dbms.spotify_song_artist_relation.c.artist_relation_uuid == dbms.spotify_artist.c.uuid,
             isouter=True)
+        if user_id is not None:
+            stmt = stmt.where(dbms.playlist_info.c.uuid.in_(
+                select(visible_playlist_uuids(user_id).c.uuid)))
         if missing_only:
             stmt = stmt.where(
                 dbms.subsonic_spotify_relation.c.subsonic_song_id == None,
@@ -911,7 +1022,8 @@ def select_all_songs(
             search=search,
             song_uuid=song_uuid,
             subsonic_song_id=subsonic_song_id,
-            playlist_uuid=playlist_uuid)
+            playlist_uuid=playlist_uuid,
+            user_id=user_id)
         if conn_ext is None:
             conn.close()
 
@@ -925,7 +1037,8 @@ def count_songs(
         song_uuid=None,
         subsonic_song_id=None,
         playlist_uuid=None,
-        is_outer=True):
+        is_outer=True,
+        user_id=None):
     """select playlists from database"""
     stmt = select(
         dbms.playlist_info.c.uuid)
@@ -949,6 +1062,9 @@ def count_songs(
         dbms.spotify_artist,
         dbms.spotify_song_artist_relation.c.artist_relation_uuid == dbms.spotify_artist.c.uuid,
         isouter=is_outer)
+    if user_id is not None:
+        stmt = stmt.where(dbms.playlist_info.c.uuid.in_(
+            select(visible_playlist_uuids(user_id).c.uuid)))
     if missing_only:
         stmt = stmt.where(
             dbms.subsonic_spotify_relation.c.subsonic_song_id == None,
@@ -1529,7 +1645,8 @@ def select_all_playlists(
         page=None,
         limit=None,
         order=None,
-        asc=None):
+        asc=None,
+        user_id=None):
     """select playlists from database"""
     records = []
     stmt = None
@@ -1545,6 +1662,8 @@ def select_all_playlists(
 
         stmt = limit_and_order_stmt(
             stmt, page=page, limit=limit, order=order, asc=asc)
+
+        stmt = _filter_by_owner(stmt, user_id)
 
         stmt = stmt.group_by(
             dbms.playlist_info.c.subsonic_playlist_name)
@@ -1575,20 +1694,21 @@ def select_all_playlists(
 
         cursor.close()
 
-        count = count_playlists(conn)
+        count = count_playlists(conn, user_id=user_id)
         if conn_ext is None:
             conn.close()
 
     return records, count
 
 
-def count_playlists(conn):
+def count_playlists(conn, user_id=None):
     """select playlists from database"""
-    count = 0
-
-    query = """select count(*) from (SELECT playlist_info.subsonic_playlist_id, playlist_info.subsonic_playlist_name, playlist_info.spotify_playlist_uri, playlist_info.type FROM playlist_info GROUP BY playlist_info.subsonic_playlist_name);"""
-
-    count = conn.execute(text(query)).scalar()
+    stmt = select(dbms.playlist_info.c.uuid)
+    stmt = _filter_by_owner(stmt, user_id)
+    stmt = stmt.group_by(dbms.playlist_info.c.subsonic_playlist_name)
+    stmt.compile()
+    count = conn.execute(
+        select(func.count()).select_from(stmt.subquery())).scalar()
 
     return count
 

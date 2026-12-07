@@ -52,6 +52,12 @@ The REST URL Spotisub builds is
     and their endpoints remain in the code but are not scheduled. `NUM_USER_PLAYLISTS`
     and `ITEMS_PER_PLAYLIST` only affect them.
 
+## Accounts
+
+| Variable | Default | Required | Description |
+|---|---|---|---|
+| `MULTI_USER_ENABLED` | `0` | no | `1` makes every dashboard account use its own Subsonic and Spotify credentials, configured from the Settings page. See [Multi-user](multi-user.md). |
+
 ## Scheduler
 
 | Variable | Default | Required | Description |
@@ -123,6 +129,8 @@ SUBSONIC_API_USER=admin
 SUBSONIC_API_PASS=change-me
 SUBSONIC_API_BASE_URL=
 SUBSONIC_API_VERIFY_SSL=1
+
+MULTI_USER_ENABLED=0
 
 PLAYLIST_PREFIX=Spotisub - 
 ITEMS_PER_PLAYLIST=1000

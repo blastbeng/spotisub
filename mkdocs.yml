@@ -76,6 +76,7 @@ nav:
       - Scheduler: configuration/scheduler.md
       - Reverse proxy: configuration/reverse-proxy.md
       - Login and security: configuration/security.md
+      - Multi-user: configuration/multi-user.md
       - Upgrading: configuration/upgrading.md
   - Integrations:
       - integrations/index.md

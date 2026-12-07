@@ -15,7 +15,10 @@ from spotisub import spotisub
 from spotisub import constants
 from spotisub import database
 from spotisub import utils
-from spotisub.exceptions import ListenBrainzException
+from spotisub import tenancy
+from spotisub.exceptions import (ListenBrainzException,
+                                 SpotifyApiException,
+                                 SubsonicOfflineException)
 from spotisub.helpers import listenbrainz_helper
 from spotisub.helpers import spotipy_helper
 from spotisub.helpers import subsonic_helper
@@ -23,6 +26,13 @@ from spotisub.threading.spotisub_thread import thread_with_trace
 
 
 scheduler = APScheduler()
+
+
+def _import_failed(user_id, error):
+    """Log that one account was skipped, without aborting the other users."""
+    logging.warning(
+        '(%s) Skipping user %s: %s',
+        str(threading.current_thread().ident), user_id, error)
 
 
 def prechecks():
@@ -520,25 +530,45 @@ def get_user_saved_tracks(uuid):
             "Skipping thread execution because a full reimport process is running")
 
 
-def get_user_saved_tracks_run(uuid):
-    """get user saved tracks run"""
-    playlist_info_db = database.select_playlist_info_by_uuid(uuid)
-    if playlist_info_db is not None and playlist_info_db.uuid is not None:
-        playlist_info = {}
-        playlist_info["uuid"] = playlist_info_db.uuid
-        playlist_info["name"] = playlist_info_db.subsonic_playlist_name
-        playlist_info["spotify_uri"] = None
-        playlist_info["type"] = constants.JOB_ST_ID
-        playlist_info["import_arg"] = ""
-        sp = spotipy_helper.get_spotipy_client()
-        result = dict({'tracks': []})
-        result = get_user_saved_tracks_playlist(result)
-        subsonic_helper.write_playlist(sp, playlist_info, result)
+def get_user_saved_tracks_run(uuid=None):
+    """get user saved tracks run (one pass per configured user)"""
+    for user_id in tenancy.active_user_ids():
+        with tenancy.acting_as(user_id):
+            try:
+                _import_user_saved_tracks(uuid)
+            except SpotifyApiException as error:
+                _import_failed(user_id, error)
 
     if os.environ.get(constants.SAVED_GEN_SCHED,
                       constants.SAVED_GEN_SCHED_DEFAULT_VALUE) == "0":
         if scheduler.get_job(id=constants.JOB_ST_ID) is not None:
             scheduler.remove_job(id=constants.JOB_ST_ID)
+
+
+def _import_user_saved_tracks(uuid=None):
+    """import the saved tracks of the acting user"""
+    playlist_info_db = None
+    if uuid is not None:
+        if not database.is_playlist_visible(
+                uuid, tenancy.get_current_user_id()):
+            return
+        playlist_info_db = database.select_playlist_info_by_uuid(uuid)
+    if playlist_info_db is None or playlist_info_db.uuid is None:
+        playlist_infos = database.select_playlist_info_by_type(
+            constants.JOB_ST_ID, user_id=tenancy.get_current_user_id())
+        if len(playlist_infos) == 0:
+            return
+        playlist_info_db = playlist_infos[0]
+    playlist_info = {}
+    playlist_info["uuid"] = playlist_info_db.uuid
+    playlist_info["name"] = playlist_info_db.subsonic_playlist_name
+    playlist_info["spotify_uri"] = None
+    playlist_info["type"] = constants.JOB_ST_ID
+    playlist_info["import_arg"] = ""
+    sp = spotipy_helper.get_spotipy_client()
+    result = dict({'tracks': []})
+    result = get_user_saved_tracks_playlist(result)
+    subsonic_helper.write_playlist(sp, playlist_info, result)
 
 
 def get_user_playlists(uuid):
@@ -554,39 +584,14 @@ def get_user_playlists(uuid):
             "Skipping thread execution becase a full reimport process is running")
 
 
-def get_user_playlists_run(uuid, offset=0):
-    """get user playlists"""
-    playlist_info_db = database.select_playlist_info_by_uuid(uuid)
-    if playlist_info_db is not None and playlist_info_db.uuid is not None:
-
-        sp = spotipy_helper.get_spotipy_client()
-
-        playlist_result = sp.current_user_playlists(
-            limit=50, offset=offset)
-
-        for item in playlist_result['items']:
-            if item['name'] is not None and item['name'].strip() != '' and (playlist_info_db.import_arg is None or (
-                    playlist_info_db.import_arg is not None and item['name'].lower().strip() == playlist_info_db.import_arg.lower().strip())):
-                playlist_info = {}
-                playlist_info["uuid"] = playlist_info_db.uuid
-                playlist_info["name"] = item['name'].strip()
-                playlist_info["spotify_uri"] = item["uri"]
-                playlist_info["type"] = constants.JOB_UP_ID
-                playlist_info["import_arg"] = item['name']
-                logging.info(
-                    '(%s) Importing playlist: %s', str(
-                        threading.current_thread().ident), item['name'])
-                try:
-                    result = dict({'tracks': []})
-                    result = get_playlist_tracks(item, result)
-                    subsonic_helper.write_playlist(sp, playlist_info, result)
-                except spotipy.SpotifyException as e:
-                    logging.warning(
-                        '(%s) Skipping playlist %s: %s', str(
-                            threading.current_thread().ident), item['name'], e)
-
-        if len(playlist_result['items']) != 0:
-            get_user_playlists_run(uuid, offset=offset + 50)
+def get_user_playlists_run(uuid=None):
+    """get user playlists (one pass per configured user)"""
+    for user_id in tenancy.active_user_ids():
+        with tenancy.acting_as(user_id):
+            try:
+                _import_user_playlists(uuid)
+            except SpotifyApiException as error:
+                _import_failed(user_id, error)
 
     if os.environ.get(constants.PLAYLIST_GEN_SCHED,
                       constants.PLAYLIST_GEN_SCHED_DEFAULT_VALUE) == "0":
@@ -595,9 +600,7 @@ def get_user_playlists_run(uuid, offset=0):
     else:
         playlist_infos = database.select_playlist_info_by_type(
             constants.JOB_UP_ID)
-        if len(playlist_infos) > 0 and os.environ.get(
-                constants.PLAYLIST_GEN_SCHED,
-                constants.PLAYLIST_GEN_SCHED_DEFAULT_VALUE) != "0" and scheduler.get_job(
+        if len(playlist_infos) > 0 and scheduler.get_job(
                 id=constants.JOB_UP_ID) is not None:
             playlist_info = random.choice(playlist_infos)
             scheduler.modify_job(
@@ -607,6 +610,51 @@ def get_user_playlists_run(uuid, offset=0):
         else:
             if scheduler.get_job(id=constants.JOB_UP_ID) is not None:
                 scheduler.remove_job(id=constants.JOB_UP_ID)
+
+
+def _import_user_playlists(uuid=None, offset=0):
+    """import the Spotify playlists of the acting user, starting at offset"""
+    playlist_info_db = None
+    if uuid is not None:
+        if not database.is_playlist_visible(
+                uuid, tenancy.get_current_user_id()):
+            return
+        playlist_info_db = database.select_playlist_info_by_uuid(uuid)
+    if playlist_info_db is None or playlist_info_db.uuid is None:
+        playlist_infos = database.select_playlist_info_by_type(
+            constants.JOB_UP_ID, user_id=tenancy.get_current_user_id())
+        if len(playlist_infos) == 0:
+            return
+        playlist_info_db = random.choice(playlist_infos)
+    sp = spotipy_helper.get_spotipy_client()
+
+    playlist_result = sp.current_user_playlists(limit=50, offset=offset)
+
+    for item in playlist_result['items']:
+        if item['name'] is not None and item['name'].strip() != '' and (
+                playlist_info_db.import_arg is None or (
+                    item['name'].lower().strip() ==
+                    playlist_info_db.import_arg.lower().strip())):
+            playlist_info = {}
+            playlist_info["uuid"] = playlist_info_db.uuid
+            playlist_info["name"] = item['name'].strip()
+            playlist_info["spotify_uri"] = item["uri"]
+            playlist_info["type"] = constants.JOB_UP_ID
+            playlist_info["import_arg"] = item['name']
+            logging.info(
+                '(%s) Importing playlist: %s', str(
+                    threading.current_thread().ident), item['name'])
+            try:
+                result = dict({'tracks': []})
+                result = get_playlist_tracks(item, result)
+                subsonic_helper.write_playlist(sp, playlist_info, result)
+            except spotipy.SpotifyException as e:
+                logging.warning(
+                    '(%s) Skipping playlist %s: %s', str(
+                        threading.current_thread().ident), item['name'], e)
+
+    if len(playlist_result['items']) != 0:
+        _import_user_playlists(playlist_info_db.uuid, offset=offset + 50)
 
 
 def listenbrainz_playlists(uuid=None):
@@ -954,15 +1002,17 @@ def init_jobs():
 def scan_library():
     """Used to initialize Spotisub Jobs"""
     try:
-        scan_user_saved_tracks()
-        # (Dec 2024) recommendations API is deprecated
-        # https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api
-        # scan_my_recommendations()
-        # scan_artists_recommendations()
-        if os.environ.get(constants.ARTIST_PLAYLIST_ENABLED,
-                          constants.ARTIST_PLAYLIST_ENABLED_DEFAULT_VALUE) == "1":
-            scan_artists_top_tracks()
-        scan_user_playlists()
+        for user_id in tenancy.active_user_ids():
+            with tenancy.acting_as(user_id):
+                scan_user_saved_tracks()
+                # (Dec 2024) recommendations API is deprecated
+                # https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api
+                # scan_my_recommendations()
+                # scan_artists_recommendations()
+                if os.environ.get(constants.ARTIST_PLAYLIST_ENABLED,
+                                  constants.ARTIST_PLAYLIST_ENABLED_DEFAULT_VALUE) == "1":
+                    scan_artists_top_tracks()
+                scan_user_playlists()
         scan_listenbrainz_playlists()
     except EOFError:
         logging.error(
@@ -1006,10 +1056,12 @@ def reimport_all_thread():
 
 
 def import_all_user_saved_tracks():
-    playlist_infos = database.select_playlist_info_by_type(
-        constants.JOB_ST_ID)
-    if len(playlist_infos) > 0:
-        get_user_saved_tracks_run(playlist_infos[0].uuid)
+    for user_id in tenancy.active_user_ids():
+        with tenancy.acting_as(user_id):
+            playlist_infos = database.select_playlist_info_by_type(
+                constants.JOB_ST_ID, user_id=user_id)
+            if len(playlist_infos) > 0:
+                _import_user_saved_tracks(playlist_infos[0].uuid)
 
 
 def import_all_my_recommendations():
@@ -1037,11 +1089,12 @@ def import_all_artists_top_tracks():
 
 
 def import_all_user_playlists():
-    playlist_infos = database.select_playlist_info_by_type(
-        constants.JOB_UP_ID)
-    if len(playlist_infos) > 0:
-        for playlist_info in playlist_infos:
-            get_user_playlists_run(playlist_info.uuid)
+    for user_id in tenancy.active_user_ids():
+        with tenancy.acting_as(user_id):
+            playlist_infos = database.select_playlist_info_by_type(
+                constants.JOB_UP_ID, user_id=user_id)
+            for playlist_info in playlist_infos:
+                _import_user_playlists(playlist_info.uuid)
 
 
 def import_all_listenbrainz_playlists():
@@ -1051,8 +1104,20 @@ def import_all_listenbrainz_playlists():
     listenbrainz_playlists_run()
 
 
+def remove_deleted_playlists():
+    """Delete playlists removed from Subsonic, for every configured user"""
+    for user_id in tenancy.active_user_ids():
+        with tenancy.acting_as(user_id):
+            try:
+                subsonic_helper.remove_subsonic_deleted_playlist()
+            except SubsonicOfflineException as error:
+                logging.warning(
+                    '(%s) Skipping deleted-playlist cleanup for user %s: %s',
+                    str(threading.current_thread().ident), user_id, error)
+
+
 scheduler.add_job(
-    func=subsonic_helper.remove_subsonic_deleted_playlist,
+    func=remove_deleted_playlists,
     trigger="interval",
     hours=8,
     id="remove_deleted_playlists",

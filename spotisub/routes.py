@@ -43,6 +43,7 @@ from spotisub import database
 from spotisub.classes import User
 from spotisub import utils
 from spotisub import constants
+from spotisub import tenancy
 from spotisub import generator
 from spotisub.generator import scheduler
 from spotisub.generator import subsonic_helper
@@ -56,6 +57,28 @@ playlist_poll_thread = None
 log_poll_thread = None
 tasks_poll_thread = None
 thread_lock = Lock()
+
+
+@spotisub.context_processor
+def inject_multi_user():
+    """Expose the multi-user switch to every template."""
+    return {'multi_user_enabled': tenancy.multi_user_enabled()}
+
+
+@spotisub.before_request
+def bind_acting_user():
+    """Bind the logged-in account as the acting user of the request thread."""
+    user_id = None
+    username = None
+    try:
+        if current_user is not None and current_user.is_authenticated:
+            user_id = current_user.id
+            username = current_user.username
+    except Exception:  # pylint: disable=broad-except
+        # Socket.IO may run this hook outside a login context.
+        user_id = None
+        username = None
+    tenancy.set_current_user(user_id, username)
 
 
 @spotisub.before_request
@@ -246,6 +269,9 @@ def reimport_all(uuid=None):
 @login_required
 def reimport(uuid=None):
     """Reimport a playlist"""
+    if uuid is not None and not database.is_playlist_visible(
+            uuid, tenancy.get_current_user_id()):
+        abort(404)
     playlist_info_running = generator.reimport(uuid)
     if playlist_info_running is not None:
         type = string.capwords(playlist_info_running.type.replace("_", " "))
@@ -314,6 +340,9 @@ def playlist(uuid=None, page=1, limit=25,
              order='spotify_song.title', asc=1):
     """Playlist Endpoint"""
     title = 'Playlist'
+    if uuid is not None and not database.is_playlist_visible(
+            uuid, tenancy.get_current_user_id()):
+        abort(404)
     playlists, song_count = subsonic_helper.select_all_songs(
         page=page - 1, limit=limit, order=order, asc=(asc == 1), playlist_uuid=uuid)
     total_pages = math.ceil(song_count / limit)
@@ -649,6 +678,9 @@ def poll_log():
 @login_required
 def ignore(type=None, uuid=None, value=None):
     """Set ignored value to an object"""
+    if type == 'playlist' and uuid is not None and not database.is_playlist_visible(
+            uuid, tenancy.get_current_user_id()):
+        abort(404)
     subsonic_helper.set_ignore(type, uuid, value)
     return get_response_json(
         get_json_message(
@@ -685,7 +717,7 @@ def register():
     """Register Endpoint"""
     if current_user.is_authenticated:
         return redirect(url_for('overview'))
-    if database.user_exists():
+    if database.user_exists() and not tenancy.multi_user_enabled():
         flash('Spotisub user already exists. Please log in to continue')
         return redirect(url_for('login'))
     form = RegistrationForm()
@@ -704,8 +736,48 @@ def register():
 @login_required
 def logout():
     """Used to log out a user"""
+    tenancy.set_current_user(None)
     logout_user()
     return redirect(url_for('login'))
+
+
+@spotisub.route('/settings/', methods=['GET', 'POST'])
+@login_required
+def settings():
+    """Per-user settings: own Subsonic account and own Spotify authorisation"""
+    if not tenancy.multi_user_enabled():
+        flash(
+            'Multi-user mode is disabled: Spotisub reads the SUBSONIC_* and '
+            'Spotify credentials from the environment.')
+        return redirect(url_for('overview'))
+    if not getattr(current_user, 'is_authenticated', False):
+        return redirect(url_for('login'))
+    if request.method == 'POST':
+        stored = {}
+        for field in ('subsonic_host', 'subsonic_port', 'subsonic_user',
+                      'subsonic_base_url'):
+            value = request.form.get(field, '').strip()
+            if value != '':
+                stored[field] = value
+            else:
+                stored[field] = ''
+        stored['subsonic_verify_ssl'] = request.form.get(
+            'subsonic_verify_ssl') == '1'
+        password = request.form.get('subsonic_password', '')
+        if password:
+            stored['subsonic_password'] = password
+        tenancy.save_settings(current_user.id, stored)
+        subsonic_helper.invalidate_user_connection(current_user.id)
+        flash('Settings saved')
+        return redirect(url_for('settings'))
+    effective = tenancy.subsonic_settings(current_user.id)
+    return render_template(
+        'settings.html',
+        title='Settings',
+        settings=effective,
+        has_password=tenancy.is_subsonic_configured(current_user.id),
+        spotify_connected=tenancy.has_spotify_token(current_user.id),
+        username=current_user.username)
 
 
 nsgenerate = api.namespace('generate', 'Generate APIs')
@@ -824,8 +896,11 @@ def authenticate_spotify():
                 f"whitelist {redirect_uri} in the Spotify dashboard")
         
         # Create OAuth manager for authentication
-        scope = "user-top-read,user-library-read,user-read-recently-played,playlist-read-private"
-        cache_path = os.path.join(constants.CACHE_DIR, "spotipy_cache")
+        scope = spotipy_helper.SPOTIFY_SCOPE
+        if tenancy.multi_user_enabled():
+            cache_path = tenancy.spotify_cache_path(current_user.id)
+        else:
+            cache_path = os.path.join(constants.CACHE_DIR, "spotipy_cache")
         
         creds = SpotifyOAuth(
             scope=scope,
@@ -845,7 +920,8 @@ def authenticate_spotify():
             'client_secret': client_secret,
             'redirect_uri': redirect_uri,
             'cache_path': cache_path,
-            'scope': scope
+            'scope': scope,
+            'user_id': current_user.id if tenancy.multi_user_enabled() else None
         }
         
         logging.info("Spotify auth URL generated: %s", auth_url)
@@ -907,8 +983,13 @@ def spotify_callback():
         
         if token:
             logging.info("Spotify token successfully exchanged and cached")
-            # Reload the spotipy client with the new credentials
-            spotipy_helper.SP = spotipy_helper.create_sp_client()
+            user_id = oauth_data.get('user_id')
+            if user_id is not None:
+                # Multi-user: this token belongs to one account only.
+                spotipy_helper.invalidate_user_client(user_id)
+            else:
+                # Reload the spotipy client with the new credentials
+                spotipy_helper.SP = spotipy_helper.create_sp_client()
             flash('Spotify authentication successful!', 'success')
         else:
             logging.error("Failed to exchange Spotify auth code for token")
@@ -933,12 +1014,19 @@ def spotify_callback():
 @login_required
 def check_subsonic_status():
     """Check if Subsonic server is online"""
-    host = os.environ.get(constants.SUBSONIC_API_HOST, '')
-    user = os.environ.get(constants.SUBSONIC_API_USER, '')
-    verify_ssl = os.environ.get(
-        constants.SUBSONIC_API_VERIFY_SSL,
-        constants.SUBSONIC_API_VERIFY_SSL_DEFAULT_VALUE) == "1"
-    port = constants.get_subsonic_port()
+    if tenancy.multi_user_enabled():
+        effective = tenancy.subsonic_settings(current_user.id)
+        host = effective["subsonic_host"]
+        user = effective["subsonic_user"]
+        verify_ssl = effective["subsonic_verify_ssl"]
+        port = effective["subsonic_port"]
+    else:
+        host = os.environ.get(constants.SUBSONIC_API_HOST, '')
+        user = os.environ.get(constants.SUBSONIC_API_USER, '')
+        verify_ssl = os.environ.get(
+            constants.SUBSONIC_API_VERIFY_SSL,
+            constants.SUBSONIC_API_VERIFY_SSL_DEFAULT_VALUE) == "1"
+        port = constants.get_subsonic_port()
     try:
         subsonic_helper.check_pysonic_connection()
         logging.info("Subsonic connectivity check successful")

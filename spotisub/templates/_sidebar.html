@@ -30,6 +30,11 @@
         <a class="nav-link" href="javascript:void(0);" onclick="checkSubsonicStatus()">
             <i class="fa fa-server" aria-hidden="true"></i> Check Subsonic
         </a>
+        {% if multi_user_enabled %}
+        <a class="nav-link{{ ' is-active' if ep == 'settings' }}" href="{{ url_for('settings') }}">
+            <i class="fa fa-gear" aria-hidden="true"></i> Settings
+        </a>
+        {% endif %}
     </nav>
 
     <div class="sidebar-footer">
